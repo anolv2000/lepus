@@ -110,6 +110,8 @@ as $$
 $$;
 
 grant usage on schema lepus to authenticated;
+-- unaccent (index « casse et accents ignorés ») : déjà accordé sur Supabase, explicité ici
+grant usage on schema extensions to authenticated;
 grant execute on function lepus.role_dans(uuid), lepus.a_role(uuid, text[]), lepus.est_membre(uuid),
                           lepus.mes_organisations(), lepus.a_role_organisation(uuid, text[]),
                           lepus.utilisateur(), lepus.normaliser(text)
