@@ -59,6 +59,6 @@ void main() {
   test('portées et lots disponibles dans le menu', () {
     expect(rubriqueDe('/portees')?.disponible, isTrue);
     expect(rubriqueDe('/lots')?.disponible, isTrue);
-    expect(rubriqueDe('/sante')?.disponible, isFalse);
+    expect(rubriqueDe('/ventes')?.disponible, isFalse);
   });
 }

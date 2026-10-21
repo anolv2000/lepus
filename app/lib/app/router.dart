@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../pages/accueil_page.dart';
+import '../pages/aliments_page.dart';
 import '../pages/bientot_page.dart';
 import '../pages/cadre.dart';
 import '../pages/connexion_page.dart';
@@ -10,6 +11,7 @@ import '../pages/inscription_page.dart';
 import '../pages/portees_lots_pages.dart';
 import '../pages/reproducteurs_page.dart';
 import '../pages/reproduction_page.dart';
+import '../pages/sante_stock_pages.dart';
 import 'menu.dart';
 import 'session.dart';
 
@@ -48,6 +50,9 @@ final routeurProvider = Provider<GoRouter>((ref) {
                 '/reproduction' => const ReproductionPage(),
                 '/portees' => const PorteesPage(),
                 '/lots' => const LotsPage(),
+                '/aliments' => const AlimentsPage(),
+                '/sante' => const SantePage(),
+                '/stock' => const StockPage(),
                 _ => BientotPage(rubrique: r),
               },
               routes: [
@@ -55,6 +60,11 @@ final routeurProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: ':id',
                     builder: (context, etat) => FicheAnimalPage(animalId: etat.pathParameters['id']!),
+                  ),
+                if (r.route == '/sante')
+                  GoRoute(
+                    path: 'investigation/:id',
+                    builder: (context, etat) => FicheInvestigationPage(investigationId: etat.pathParameters['id']!),
                   ),
               ],
             ),

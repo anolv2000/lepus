@@ -53,11 +53,15 @@ const rubriques = <Rubrique>[
     contenu: ['Effectif et mortalité de chaque lot', 'Pesées, transferts', 'Sélection de futurs reproducteurs'],
   ),
   Rubrique(
-    route: '/sante', libelle: 'Santé', icone: Icons.medical_services, section: 'Terrain', etape: 4,
+    route: '/aliments', libelle: 'Aliments servis', icone: Icons.grass, section: 'Terrain',
+    contenu: ['Granulés servis matin et soir', 'Stock restant des aliments', 'Historique des 30 derniers jours'],
+  ),
+  Rubrique(
+    route: '/sante', libelle: 'Santé', icone: Icons.medical_services, section: 'Terrain',
     contenu: ['Soins, vaccins, traitements', 'Délais d\'attente', 'Rappels', 'Investigations de mortalité'],
   ),
   Rubrique(
-    route: '/stock', libelle: 'Stock', icone: Icons.inventory_2, section: 'Terrain', etape: 4,
+    route: '/stock', libelle: 'Stock', icone: Icons.inventory_2, section: 'Terrain',
     contenu: ['Rations du jour (granulés)', 'Entrées, inventaire, pertes', 'Péremptions des médicaments'],
   ),
   Rubrique(

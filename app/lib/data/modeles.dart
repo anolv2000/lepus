@@ -75,6 +75,8 @@ class Alerte {
     required this.message,
     required this.statut,
     required this.creeLe,
+    this.objetType,
+    this.objetId,
   });
 
   final String id;
@@ -83,6 +85,8 @@ class Alerte {
   final String message;
   final String statut; // active, vue
   final DateTime creeLe;
+  final String? objetType; // lot, portee, animal, produit, intervention…
+  final String? objetId;
 
   factory Alerte.depuisJson(Map<String, dynamic> j) => Alerte(
         id: j['id'] as String,
@@ -95,6 +99,8 @@ class Alerte {
         message: j['message'] as String,
         statut: j['statut'] as String,
         creeLe: DateTime.parse(j['cree_le'] as String).toLocal(),
+        objetType: j['objet_type'] as String?,
+        objetId: j['objet_id'] as String?,
       );
 
   String get libelleType => libellesAlertes[type] ?? type;

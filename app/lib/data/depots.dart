@@ -42,7 +42,7 @@ final alertesProvider = FutureProvider.family<List<Alerte>, String>((ref, fermeI
   final lignes = await ref
       .watch(supabaseProvider)
       .from('alertes')
-      .select('id, type, gravite, message, statut, cree_le')
+      .select('id, type, gravite, message, statut, cree_le, objet_type, objet_id')
       .eq('ferme_id', fermeId)
       .neq('statut', 'resolue')
       .order('cree_le', ascending: false);

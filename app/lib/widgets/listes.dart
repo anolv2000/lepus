@@ -96,9 +96,13 @@ class _LigneTache extends StatelessWidget {
 
 /// Alertes non résolues, critiques d'abord.
 class ListeAlertes extends StatelessWidget {
-  const ListeAlertes({super.key, required this.alertes});
+  const ListeAlertes({super.key, required this.alertes, this.onTap, this.action});
 
   final List<Alerte> alertes;
+  final ValueChanged<Alerte>? onTap;
+
+  /// Libellé de l'action proposée pour une alerte (null = pas d'action).
+  final String? Function(Alerte)? action;
 
   @override
   Widget build(BuildContext context) {
@@ -124,6 +128,10 @@ class ListeAlertes extends StatelessWidget {
                 child: Text('${a.message}\n${format.format(a.creeLe)}'),
               ),
               isThreeLine: true,
+              trailing: action?.call(a) == null
+                  ? null
+                  : TextButton(onPressed: () => onTap?.call(a), child: Text(action!(a)!)),
+              onTap: onTap == null || action?.call(a) == null ? null : () => onTap!(a),
             ),
           ),
       ],

@@ -28,13 +28,14 @@ Future<T?> avecDerogation<T>(BuildContext context, Future<T> Function(String? mo
   }
 }
 
-Future<String?> demanderMotif(BuildContext context, String explication) async {
+Future<String?> demanderMotif(BuildContext context, String explication,
+    {String titre = 'Confirmer malgré l\'avertissement ?'}) async {
   final texte = TextEditingController();
   return showDialog<String>(
     context: context,
     builder: (context) => AlertDialog(
       icon: const Icon(Icons.warning_amber),
-      title: const Text('Confirmer malgré l\'avertissement ?'),
+      title: Text(titre),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(explication),
         const SizedBox(height: 16),
