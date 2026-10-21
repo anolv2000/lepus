@@ -59,8 +59,8 @@ Future<String?> demanderMotif(BuildContext context, String explication) async {
 }
 
 /// Cadre commun des formulaires (boîte de dialogue, largeur limitée).
-class _Formulaire extends StatelessWidget {
-  const _Formulaire({required this.titre, required this.enfants, required this.enCours, required this.valider, this.libelle = 'Enregistrer'});
+class FormulaireCadre extends StatelessWidget {
+  const FormulaireCadre({super.key, required this.titre, required this.enfants, required this.enCours, required this.valider, this.libelle = 'Enregistrer'});
 
   final String titre;
   final List<Widget> enfants;
@@ -128,8 +128,8 @@ class ChampDate extends StatelessWidget {
   }
 }
 
-class _ChampNombre extends StatelessWidget {
-  const _ChampNombre({required this.controleur, required this.libelle});
+class ChampNombre extends StatelessWidget {
+  const ChampNombre({super.key, required this.controleur, required this.libelle});
 
   final TextEditingController controleur;
   final String libelle;
@@ -206,7 +206,7 @@ class _FormulaireSaillieState extends ConsumerState<FormulaireSaillie> {
   Widget build(BuildContext context) {
     final ferme = ref.watch(sessionProvider).ferme!;
     final animaux = ref.watch(animauxProvider(ferme.id));
-    return _Formulaire(
+    return FormulaireCadre(
       titre: 'Nouvelle saillie',
       enCours: _enCours,
       valider: () => _valider(ferme.id),
@@ -345,7 +345,7 @@ class _FormulairePalpationState extends ConsumerState<FormulairePalpation> {
   @override
   Widget build(BuildContext context) {
     final ferme = ref.watch(sessionProvider).ferme!;
-    return _Formulaire(
+    return FormulaireCadre(
       titre: 'Palpation de ${widget.femelle}',
       enCours: _enCours,
       valider: () => _valider(ferme.id),
@@ -436,7 +436,7 @@ class _FormulaireMiseBasState extends ConsumerState<FormulaireMiseBas> {
   Widget build(BuildContext context) {
     final ferme = ref.watch(sessionProvider).ferme!;
     final jours = _date.difference(widget.dateSaillie).inDays;
-    return _Formulaire(
+    return FormulaireCadre(
       titre: 'Mise bas de ${widget.femelle}',
       libelle: 'Créer la portée',
       enCours: _enCours,
@@ -449,9 +449,9 @@ class _FormulaireMiseBasState extends ConsumerState<FormulaireMiseBas> {
             onChange: (d) => setState(() => _date = d)),
         const SizedBox(height: 16),
         Row(children: [
-          Expanded(child: _ChampNombre(controleur: _vivants, libelle: 'Nés vivants')),
+          Expanded(child: ChampNombre(controleur: _vivants, libelle: 'Nés vivants')),
           const SizedBox(width: 12),
-          Expanded(child: _ChampNombre(controleur: _morts, libelle: 'Morts-nés')),
+          Expanded(child: ChampNombre(controleur: _morts, libelle: 'Morts-nés')),
         ]),
       ],
     );

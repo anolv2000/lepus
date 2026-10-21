@@ -5,6 +5,7 @@ import '../app/session.dart';
 import '../data/depots.dart';
 import '../data/modeles.dart';
 import '../data/reproduction.dart';
+import '../widgets/formulaires_elevage.dart';
 import '../widgets/formulaires_reproduction.dart';
 import '../widgets/etats.dart';
 import '../widgets/listes.dart';
@@ -72,5 +73,20 @@ Future<void> ouvrirTache(BuildContext context, WidgetRef ref, Tache t, String fe
     }
     return;
   }
-  afficherMessage(context, 'La saisie « ${t.titre} » arrive à l\'étape 3 (portées et lots).');
+  if (t.objetType == 'portee' && (t.type == 'sevrage' || t.type == 'pesee' || t.type == 'controle_portee')) {
+    try {
+      final portees = await ref.read(porteesProvider(fermeId).future);
+      final p = portees.where((x) => x.id == t.objetId).firstOrNull;
+      if (!context.mounted) return;
+      if (p == null || p.statut != 'allaitement' || p.effectif == 0) {
+        afficherMessage(context, 'Cette portée n\'est plus sous la mère : actualisez les tâches (↻).', erreur: true);
+        return;
+      }
+      await (t.type == 'sevrage' ? ouvrirSevrage(context, p) : ouvrirControlePortee(context, p));
+    } catch (e) {
+      if (context.mounted) afficherMessage(context, 'Impossible d\'ouvrir la tâche : $e', erreur: true);
+    }
+    return;
+  }
+  afficherMessage(context, 'La saisie « ${t.titre} » arrive dans une prochaine étape.');
 }

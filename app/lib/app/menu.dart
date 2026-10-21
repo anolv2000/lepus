@@ -45,11 +45,11 @@ const rubriques = <Rubrique>[
               'Mise bas : création de la portée et de ses pesées'],
   ),
   Rubrique(
-    route: '/portees', libelle: 'Portées', icone: Icons.child_friendly, section: 'Terrain', etape: 3,
+    route: '/portees', libelle: 'Portées', icone: Icons.child_friendly, section: 'Terrain',
     contenu: ['Contrôle et pesée hebdomadaire', 'Adoption entre mères', 'Sevrage vers un lot', 'Mortalité'],
   ),
   Rubrique(
-    route: '/lots', libelle: 'Lots d\'engraissement', icone: Icons.groups, section: 'Terrain', etape: 3,
+    route: '/lots', libelle: 'Lots d\'engraissement', icone: Icons.groups, section: 'Terrain',
     contenu: ['Effectif et mortalité de chaque lot', 'Pesées, transferts', 'Sélection de futurs reproducteurs'],
   ),
   Rubrique(
