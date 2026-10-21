@@ -54,6 +54,16 @@ Future<void> actualiserAlertes(SupabaseClient client, String fermeId) async {
   await client.rpc('rpc_actualiser_alertes', params: {'p_ferme_id': fermeId});
 }
 
+/// Actualise puis relit tâches et alertes (bouton ↻ et « tirer pour actualiser »).
+Future<void> actualiserTout(WidgetRef ref, String fermeId) async {
+  try {
+    await actualiserAlertes(ref.read(supabaseProvider), fermeId);
+  } finally {
+    ref.invalidate(tachesProvider(fermeId));
+    ref.invalidate(alertesProvider(fermeId));
+  }
+}
+
 /// Inscription : crée l'organisation, la ferme, et fait de l'utilisateur son propriétaire.
 Future<String> creerFerme(
   SupabaseClient client, {

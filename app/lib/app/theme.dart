@@ -20,7 +20,9 @@ ThemeData themeLepus() {
     ),
     inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
     filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+      // Hauteur confortable au doigt ; la largeur suit le contenu (un bouton dans une liste
+      // ou une ligne ne doit pas réclamer une largeur infinie).
+      style: FilledButton.styleFrom(minimumSize: const Size(64, 48)),
     ),
   );
 }

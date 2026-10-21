@@ -2,12 +2,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../pages/accueil_page.dart';
+import '../pages/bientot_page.dart';
+import '../pages/cadre.dart';
 import '../pages/connexion_page.dart';
 import '../pages/fermes_page.dart';
 import '../pages/inscription_page.dart';
+import '../pages/reproducteurs_page.dart';
+import '../pages/reproduction_page.dart';
+import 'menu.dart';
 import 'session.dart';
 
-/// Parcours : connexion → choix de la ferme → accueil (tâches du jour, alertes).
+/// Parcours : connexion → choix de la ferme → rubriques de la ferme (menu).
 final routeurProvider = Provider<GoRouter>((ref) {
   final session = ref.watch(sessionProvider);
   final routeur = GoRouter(
@@ -18,14 +23,40 @@ final routeurProvider = Provider<GoRouter>((ref) {
       final publique = chemin == '/connexion' || chemin == '/inscription';
       if (!session.connecte) return publique ? null : '/connexion';
       if (publique) return '/fermes';
-      if (session.ferme == null && chemin != '/fermes') return '/fermes';
+      final ferme = session.ferme;
+      if (ferme == null) return chemin == '/fermes' ? null : '/fermes';
+      // Rubrique non autorisée pour ce rôle (lien ou favori) → accueil
+      final r = rubriqueDe(chemin);
+      if (r != null && r.roles != null && !r.roles!.contains(ferme.role)) return '/accueil';
       return null;
     },
     routes: [
       GoRoute(path: '/connexion', builder: (context, etat) => const ConnexionPage()),
       GoRoute(path: '/inscription', builder: (context, etat) => const InscriptionPage()),
       GoRoute(path: '/fermes', builder: (context, etat) => const FermesPage()),
-      GoRoute(path: '/accueil', builder: (context, etat) => const AccueilPage()),
+      ShellRoute(
+        builder: (context, etat, enfant) => CadreLepus(route: racineDe(etat.matchedLocation), child: enfant),
+        routes: [
+          for (final r in rubriques)
+            GoRoute(
+              path: r.route,
+              builder: (context, etat) => switch (r.route) {
+                '/accueil' => const AccueilPage(),
+                '/alertes' => const AlertesPage(),
+                '/reproducteurs' => const ReproducteursPage(),
+                '/reproduction' => const ReproductionPage(),
+                _ => BientotPage(rubrique: r),
+              },
+              routes: [
+                if (r.route == '/reproducteurs')
+                  GoRoute(
+                    path: ':id',
+                    builder: (context, etat) => FicheAnimalPage(animalId: etat.pathParameters['id']!),
+                  ),
+              ],
+            ),
+        ],
+      ),
     ],
   );
   ref.onDispose(routeur.dispose);

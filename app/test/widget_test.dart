@@ -3,9 +3,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:lepus/app/menu.dart';
 import 'package:lepus/data/modeles.dart';
 import 'package:lepus/data/regroupement.dart';
 import 'package:lepus/widgets/listes.dart';
+import 'package:lepus/widgets/menu_lepus.dart';
 
 Tache tache(String titre, DateTime echeance, {String type = 'palpation'}) =>
     Tache(id: titre, titre: titre, type: type, echeance: echeance);
@@ -84,6 +86,45 @@ void main() {
     test('connexion', () {
       expect(messageConnexion('invalid_credentials', 'Invalid login credentials'), 'E-mail ou mot de passe incorrect.');
       expect(messageConnexion(null, 'ClientException: Failed host lookup'), 'Serveur injoignable : vérifiez la connexion.');
+    });
+  });
+
+  group('Menu', () {
+    test('rubriques selon le rôle', () {
+      final animalier = rubriquesPour('animalier').map((r) => r.route);
+      expect(animalier, containsAll(['/accueil', '/alertes', '/reproduction', '/stock', '/rapports']));
+      expect(animalier, isNot(contains('/paie')));
+      expect(animalier, isNot(contains('/depenses')));
+      expect(rubriquesPour('comptable').map((r) => r.route), containsAll(['/paie', '/depenses']));
+      expect(rubriquesPour('proprietaire').length, rubriques.length);
+    });
+
+    testWidgets('menu : sections, compteur d\'alertes, choix d\'une rubrique', (tester) async {
+      Rubrique? choisie;
+      // La police des tests (Ahem) dessine chaque lettre comme un carré de 14 px :
+      // on réduit le texte pour que les libellés tiennent dans le menu, comme avec la vraie police.
+      await tester.pumpWidget(MaterialApp(
+        builder: (context, enfant) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(0.5)),
+          child: enfant!,
+        ),
+        home: Scaffold(
+          body: MenuLepus(
+            rubriques: rubriquesPour('proprietaire'),
+            routeActive: '/accueil',
+            ferme: 'Ferme Bénin Lapin',
+            role: 'Propriétaire',
+            nbAlertes: 45,
+            fixe: true,
+            onChoix: (r) => choisie = r,
+          ),
+        ),
+      ));
+      expect(find.text('TERRAIN'), findsOneWidget);
+      expect(find.text('GESTION'), findsOneWidget);
+      expect(find.text('45'), findsOneWidget);
+      await tester.tap(find.text('Alertes'));
+      expect(choisie?.route, '/alertes');
     });
   });
 

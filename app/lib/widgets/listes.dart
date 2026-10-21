@@ -22,10 +22,11 @@ IconData iconeTache(String type) => switch (type) {
 
 /// Tâches regroupées : en retard, aujourd'hui, 7 prochains jours.
 class ListeTaches extends StatelessWidget {
-  const ListeTaches({super.key, required this.taches, required this.maintenant});
+  const ListeTaches({super.key, required this.taches, required this.maintenant, this.onTap});
 
   final List<Tache> taches;
   final DateTime maintenant;
+  final ValueChanged<Tache>? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -40,16 +41,16 @@ class ListeTaches extends StatelessWidget {
         if (g[Urgence.enRetard]!.isNotEmpty) ...[
           _Titre('En retard', g[Urgence.enRetard]!.length, couleurCritique),
           for (final t in g[Urgence.enRetard]!)
-            _LigneTache(t, 'En retard de ${joursDeRetard(t, maintenant)} j', couleurCritique),
+            _LigneTache(t, 'En retard de ${joursDeRetard(t, maintenant)} j', couleurCritique, onTap),
         ],
         _Titre('Aujourd\'hui', g[Urgence.aujourdhui]!.length, couleurs.primary),
         if (g[Urgence.aujourdhui]!.isEmpty)
           const ListTile(dense: true, title: Text('Rien de prévu aujourd\'hui.'))
         else
-          for (final t in g[Urgence.aujourdhui]!) _LigneTache(t, t.assigneNom ?? 'Aujourd\'hui', couleurs.primary),
+          for (final t in g[Urgence.aujourdhui]!) _LigneTache(t, t.assigneNom ?? 'Aujourd\'hui', couleurs.primary, onTap),
         if (g[Urgence.aVenir]!.isNotEmpty) ...[
           _Titre('À venir', g[Urgence.aVenir]!.length, couleurs.outline),
-          for (final t in g[Urgence.aVenir]!) _LigneTache(t, _jourLong.format(t.echeance), couleurs.outline),
+          for (final t in g[Urgence.aVenir]!) _LigneTache(t, _jourLong.format(t.echeance), couleurs.outline, onTap),
         ],
       ],
     );
@@ -72,11 +73,12 @@ class _Titre extends StatelessWidget {
 }
 
 class _LigneTache extends StatelessWidget {
-  const _LigneTache(this.tache, this.sousTitre, this.couleur);
+  const _LigneTache(this.tache, this.sousTitre, this.couleur, this.onTap);
 
   final Tache tache;
   final String sousTitre;
   final Color couleur;
+  final ValueChanged<Tache>? onTap;
 
   @override
   Widget build(BuildContext context) => ListTile(
@@ -87,6 +89,8 @@ class _LigneTache extends StatelessWidget {
         ),
         title: Text(tache.titre),
         subtitle: Text(sousTitre),
+        trailing: onTap == null ? null : const Icon(Icons.chevron_right),
+        onTap: onTap == null ? null : () => onTap!(tache),
       );
 }
 
