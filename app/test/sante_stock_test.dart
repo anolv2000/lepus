@@ -137,6 +137,6 @@ void main() {
     expect(rubriqueDe('/aliments')?.disponible, isTrue);
     expect(rubriqueDe('/sante')?.disponible, isTrue);
     expect(rubriqueDe('/stock')?.disponible, isTrue);
-    expect(rubriqueDe('/ventes')?.disponible, isFalse);
+    expect(rubriqueDe('/paie')?.disponible, isFalse);
   });
 }

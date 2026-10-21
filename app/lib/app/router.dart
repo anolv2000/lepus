@@ -7,6 +7,7 @@ import '../pages/bientot_page.dart';
 import '../pages/cadre.dart';
 import '../pages/connexion_page.dart';
 import '../pages/fermes_page.dart';
+import '../pages/finances_pages.dart';
 import '../pages/inscription_page.dart';
 import '../pages/portees_lots_pages.dart';
 import '../pages/reproducteurs_page.dart';
@@ -53,6 +54,8 @@ final routeurProvider = Provider<GoRouter>((ref) {
                 '/aliments' => const AlimentsPage(),
                 '/sante' => const SantePage(),
                 '/stock' => const StockPage(),
+                '/ventes' => const VentesPage(),
+                '/depenses' => const DepensesPage(),
                 _ => BientotPage(rubrique: r),
               },
               routes: [

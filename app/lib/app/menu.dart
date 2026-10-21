@@ -65,11 +65,11 @@ const rubriques = <Rubrique>[
     contenu: ['Rations du jour (granulés)', 'Entrées, inventaire, pertes', 'Péremptions des médicaments'],
   ),
   Rubrique(
-    route: '/ventes', libelle: 'Ventes', icone: Icons.point_of_sale, section: 'Gestion', roles: _finances, etape: 5,
+    route: '/ventes', libelle: 'Ventes', icone: Icons.point_of_sale, section: 'Gestion', roles: _finances,
     contenu: ['Vente de lapins, reproducteurs, fumier…', 'Encaissements', 'Clients'],
   ),
   Rubrique(
-    route: '/depenses', libelle: 'Dépenses', icone: Icons.receipt_long, section: 'Gestion', roles: _finances, etape: 5,
+    route: '/depenses', libelle: 'Dépenses', icone: Icons.receipt_long, section: 'Gestion', roles: _finances,
     contenu: ['Saisie d\'une dépense (entrée en stock automatique)', 'Fournisseurs', 'Totaux par catégorie'],
   ),
   Rubrique(
