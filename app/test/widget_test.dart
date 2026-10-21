@@ -1,0 +1,125 @@
+// LEPUS 2 — Tests de l'application (sans serveur).
+// Lancer : flutter test
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:lepus/data/modeles.dart';
+import 'package:lepus/data/regroupement.dart';
+import 'package:lepus/widgets/listes.dart';
+
+Tache tache(String titre, DateTime echeance, {String type = 'palpation'}) =>
+    Tache(id: titre, titre: titre, type: type, echeance: echeance);
+
+Alerte alerte(String id, Gravite g, DateTime le) =>
+    Alerte(id: id, type: 'stock_bas', gravite: g, message: 'Message $id', statut: 'active', creeLe: le);
+
+void main() {
+  setUpAll(() => initializeDateFormatting('fr_FR'));
+  final maintenant = DateTime(2026, 10, 21, 10, 30);
+
+  group('Lecture des données du serveur', () {
+    test('ferme et rôle', () {
+      final f = MaFerme.depuisMembre({
+        'role': 'animalier',
+        'fermes': {'id': 'f1', 'nom': 'Ferme Bénin Lapin', 'localite': 'Tori-Bossito'},
+      });
+      expect([f.id, f.nom, f.libelleRole], ['f1', 'Ferme Bénin Lapin', 'Animalier']);
+    });
+
+    test('tâche de la vue v_taches_a_faire', () {
+      final t = Tache.depuisJson({
+        'tache_id': 't1', 'titre': 'Palpation de J-A016', 'type': 'palpation', 'echeance': '2026-10-21',
+        'objet_type': 'saillie', 'objet_id': 's1', 'assigne_nom': null, 'ferme_id': 'f1',
+      });
+      expect(t.echeance, DateTime(2026, 10, 21));
+      expect(t.objetType, 'saillie');
+    });
+
+    test('alerte : gravité et libellé', () {
+      final a = Alerte.depuisJson({
+        'id': 'a1', 'type': 'sevrage_retard', 'gravite': 'critique', 'message': 'm',
+        'statut': 'active', 'cree_le': '2026-10-21T05:00:00+00:00',
+      });
+      expect(a.gravite, Gravite.critique);
+      expect(a.libelleType, 'Sevrage en retard');
+    });
+  });
+
+  group('Regroupement des tâches', () {
+    test('en retard, aujourd\'hui, à venir sur 7 jours ; au-delà ignoré', () {
+      final g = grouperTaches([
+        tache('B', DateTime(2026, 10, 21)),
+        tache('Vieille', DateTime(2026, 10, 10)),
+        tache('A', DateTime(2026, 10, 21)),
+        tache('Demain', DateTime(2026, 10, 22)),
+        tache('Dans 7 j', DateTime(2026, 10, 28)),
+        tache('Dans 8 j', DateTime(2026, 10, 29)),
+      ], maintenant);
+      expect(g[Urgence.enRetard]!.map((t) => t.titre), ['Vieille']);
+      expect(g[Urgence.aujourdhui]!.map((t) => t.titre), ['A', 'B']);
+      expect(g[Urgence.aVenir]!.map((t) => t.titre), ['Demain', 'Dans 7 j']);
+    });
+
+    test('jours de retard', () {
+      expect(joursDeRetard(tache('x', DateTime(2026, 10, 15)), maintenant), 6);
+    });
+  });
+
+  test('alertes : critiques d\'abord, puis les plus récentes', () {
+    final l = trierAlertes([
+      alerte('info', Gravite.info, DateTime(2026, 10, 21)),
+      alerte('att-ancienne', Gravite.attention, DateTime(2026, 10, 1)),
+      alerte('crit', Gravite.critique, DateTime(2026, 9, 1)),
+      alerte('att-recente', Gravite.attention, DateTime(2026, 10, 20)),
+    ]);
+    expect(l.map((a) => a.id), ['crit', 'att-recente', 'att-ancienne', 'info']);
+  });
+
+  group('Messages d\'erreur en français', () {
+    test('code technique retiré', () {
+      expect(messageLisible(Exception('ignored')), isNotEmpty);
+      expect(messageLisible(_Erreur('EFFECTIF_INSUFFISANT: le lot 04 ne compte que 4 lapins')),
+          'Le lot 04 ne compte que 4 lapins');
+    });
+    test('connexion', () {
+      expect(messageConnexion('invalid_credentials', 'Invalid login credentials'), 'E-mail ou mot de passe incorrect.');
+      expect(messageConnexion(null, 'ClientException: Failed host lookup'), 'Serveur injoignable : vérifiez la connexion.');
+    });
+  });
+
+  group('Écrans', () {
+    testWidgets('liste des tâches : sections et retard', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: ListeTaches(maintenant: maintenant, taches: [
+            tache('Sevrage de la portée P-B-010', DateTime(2026, 10, 12), type: 'sevrage'),
+            tache('Palpation de A034', DateTime(2026, 10, 21)),
+            tache('Pesée de la portée P-X (J+7)', DateTime(2026, 10, 23), type: 'pesee'),
+          ]),
+        ),
+      ));
+      expect(find.text('En retard (1)'), findsOneWidget);
+      expect(find.text('En retard de 9 j'), findsOneWidget);
+      expect(find.text('Aujourd\'hui (1)'), findsOneWidget);
+      expect(find.text('À venir (1)'), findsOneWidget);
+      expect(find.text('vendredi 23 octobre'), findsOneWidget);
+    });
+
+    testWidgets('aucune tâche', (tester) async {
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: ListeTaches(maintenant: maintenant, taches: const []))));
+      expect(find.text('Aucune tâche pour les 7 prochains jours.'), findsOneWidget);
+    });
+
+    testWidgets('alertes : gravité affichée en toutes lettres', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: ListeAlertes(alertes: [alerte('a', Gravite.critique, DateTime(2026, 10, 21, 6))])),
+      ));
+      expect(find.text('Critique · Stock bas'), findsOneWidget);
+    });
+  });
+}
+
+class _Erreur {
+  _Erreur(this.message);
+  final String message;
+}
