@@ -74,16 +74,20 @@ const rubriques = <Rubrique>[
   ),
   Rubrique(
     route: '/paie', libelle: 'Paie', icone: Icons.payments, section: 'Gestion',
-    roles: ['proprietaire', 'comptable'], etape: 5,
+    roles: ['proprietaire', 'comptable'],
     contenu: ['Bulletins : calcul, validation, paiement', 'Avances', 'Bulletin PDF'],
   ),
   Rubrique(
     route: '/personnel', libelle: 'Personnel', icone: Icons.badge, section: 'Gestion',
-    roles: ['proprietaire', 'administrateur', 'comptable'], etape: 5,
+    roles: ['proprietaire', 'administrateur', 'comptable'],
     contenu: ['Fiches du personnel', 'Membres de la ferme et leurs rôles', 'Invitation par e-mail'],
   ),
   Rubrique(
-    route: '/rapports', libelle: 'Rapports et exports', icone: Icons.insights, section: 'Gestion', etape: 6,
+    route: '/graphiques', libelle: 'Graphiques', icone: Icons.show_chart, section: 'Gestion',
+    contenu: ['Évolution de l\'effectif', 'Mortalité par groupe et taux', 'Naissances, sevrages, aliments', 'Ventes et charges'],
+  ),
+  Rubrique(
+    route: '/rapports', libelle: 'Rapports et exports', icone: Icons.insights, section: 'Gestion',
     contenu: ['Tableau de bord : effectifs, mortalité, croissance', 'Coûts et marges', 'Exports Excel (CSV)'],
   ),
   Rubrique(

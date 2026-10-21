@@ -13,7 +13,7 @@ echo "1/4 Fichiers iOS et Web…"
 flutter create --org bj.lepus --project-name lepus --platforms ios,web --no-pub . > /dev/null
 
 echo "2/4 Bibliothèques…"
-flutter pub add flutter_riverpod go_router supabase_flutter intl uuid
+flutter pub add flutter_riverpod go_router supabase_flutter intl uuid url_launcher fl_chart
 flutter pub add flutter_localizations --sdk=flutter
 
 echo "3/4 iOS : accès au serveur local (http://127.0.0.1) depuis le simulateur…"
