@@ -92,7 +92,7 @@ const rubriques = <Rubrique>[
   ),
   Rubrique(
     route: '/parametres', libelle: 'Paramètres de la ferme', icone: Icons.settings, section: 'Administration',
-    roles: ['proprietaire', 'administrateur'], etape: 6,
+    roles: ['proprietaire', 'administrateur'],
     contenu: ['Couleurs de boucle et races', 'Délais (palpation, sevrage…) et seuils d\'alerte', 'Bâtiments et cages'],
   ),
 ];

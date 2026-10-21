@@ -59,6 +59,6 @@ void main() {
 
   test('menu', () {
     expect(rubriqueDe('/rapports')?.disponible, isTrue);
-    expect(rubriqueDe('/parametres')?.disponible, isFalse);
+    expect(rubriqueDe('/parametres')?.disponible, isTrue);
   });
 }

@@ -10,6 +10,7 @@ import '../pages/fermes_page.dart';
 import '../pages/graphiques_page.dart';
 import '../pages/finances_pages.dart';
 import '../pages/inscription_page.dart';
+import '../pages/parametres_page.dart';
 import '../pages/personnel_paie_pages.dart';
 import '../pages/rapports_page.dart';
 import '../pages/portees_lots_pages.dart';
@@ -63,6 +64,7 @@ final routeurProvider = Provider<GoRouter>((ref) {
                 '/personnel' => const PersonnelPage(),
                 '/rapports' => const RapportsPage(),
                 '/graphiques' => const GraphiquesPage(),
+                '/parametres' => const ParametresPage(),
                 _ => BientotPage(rubrique: r),
               },
               routes: [

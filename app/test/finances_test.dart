@@ -95,6 +95,6 @@ void main() {
     expect(peutAnnulerVente('comptable'), isTrue);
     expect(rubriqueDe('/ventes')?.disponible, isTrue);
     expect(rubriqueDe('/depenses')?.disponible, isTrue);
-    expect(rubriqueDe('/parametres')?.disponible, isFalse);
+    expect(rubriqueDe('/parametres')?.disponible, isTrue);
   });
 }

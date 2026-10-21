@@ -73,6 +73,6 @@ void main() {
     expect(peutGererComptes('responsable_elevage'), isFalse);
     expect(rubriqueDe('/paie')?.disponible, isTrue);
     expect(rubriqueDe('/personnel')?.disponible, isTrue);
-    expect(rubriqueDe('/parametres')?.disponible, isFalse);
+    expect(rubriqueDe('/parametres')?.disponible, isTrue);
   });
 }
