@@ -66,6 +66,25 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # LEPUS : photos des en-têtes et police Outfit (intégrée : pas de téléchargement, marche hors ligne)
+  assets:
+    - assets/images/
+    - assets/fonts/OFL.txt
+
+  fonts:
+    - family: Outfit
+      fonts:
+        - asset: assets/fonts/Outfit-Light.ttf
+          weight: 300
+        - asset: assets/fonts/Outfit-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Outfit-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Outfit-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Outfit-Bold.ttf
+          weight: 700
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

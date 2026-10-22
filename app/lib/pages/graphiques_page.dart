@@ -11,11 +11,13 @@ import '../data/finances.dart';
 import '../data/metriques.dart';
 import '../data/rapports.dart';
 import '../widgets/etats.dart';
+import '../widgets/defilant.dart';
 
-const _bleu = Color(0xFF1565C0);
-const _orange = Color(0xFFE08A00);
-const _rouge = Color(0xFFC62828);
-const _violet = Color(0xFF6A1B9A);
+// Couleurs des séries : lisibles sur fond sombre comme sur fond clair.
+const _bleu = couleurInfo;
+const _orange = couleurAttention;
+const _rouge = couleurCritique;
+const _violet = Color(0xFF9B6BD0);
 
 class GraphiquesPage extends ConsumerStatefulWidget {
   const GraphiquesPage({super.key});
@@ -43,14 +45,14 @@ class _GraphiquesPageState extends ConsumerState<GraphiquesPage> {
       child: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: SegmentedButton<PeriodeGraphique>(
+          child: Defilant(child: SegmentedButton<PeriodeGraphique>(
             showSelectedIcon: false,
             segments: [
               for (final p in PeriodeGraphique.values) ButtonSegment(value: p, label: Text(libellesPeriodesGraphiques[p]!)),
             ],
             selected: {_periode},
             onSelectionChanged: (s) => setState(() => _periode = s.first),
-          ),
+          )),
         ),
         TabBar(isScrollable: true, tabAlignment: TabAlignment.center, tabs: [for (final o in onglets) Tab(text: o)]),
         Expanded(
@@ -93,7 +95,7 @@ class _Effectif extends StatelessWidget {
       _Graphique(
         titre: 'Évolution de l\'effectif (fin de ${s.pas == 'semaine' ? 'semaine' : 'mois'})',
         series: [
-          _Serie('Total', vertLepus, [for (final x in p) x.total.toDouble()]),
+          _Serie('Total', orGraphique, [for (final x in p) x.total.toDouble()]),
           _Serie('Reproducteurs', _violet, [for (final x in p) x.reproducteurs.toDouble()]),
           _Serie('Sous la mère', _bleu, [for (final x in p) x.sousLaMere.toDouble()]),
           _Serie('Engraissement', _orange, [for (final x in p) x.engraissement.toDouble()]),
@@ -163,7 +165,7 @@ class _Production extends StatelessWidget {
         barres: true,
         series: [
           _Serie('Nés vivants', _bleu, [for (final x in p) x.naissances.toDouble()]),
-          _Serie('Sevrés', vertLepus, [for (final x in p) x.sevres.toDouble()]),
+          _Serie('Sevrés', orGraphique, [for (final x in p) x.sevres.toDouble()]),
         ],
         etiquettes: [for (final x in p) s.etiquette(x)],
       ),
@@ -197,7 +199,7 @@ class _Ventes extends StatelessWidget {
         titre: 'Ventes et charges (FCFA)',
         barres: true,
         series: [
-          _Serie('Ventes', vertLepus, [for (final x in p) x.ventes ?? 0]),
+          _Serie('Ventes', orGraphique, [for (final x in p) x.ventes ?? 0]),
           _Serie('Charges', _orange, [for (final x in p) x.charges ?? 0]),
         ],
         etiquettes: [for (final x in p) s.etiquette(x)],

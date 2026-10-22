@@ -22,11 +22,14 @@ IconData iconeTache(String type) => switch (type) {
 
 /// Tâches regroupées : en retard, aujourd'hui, 7 prochains jours.
 class ListeTaches extends StatelessWidget {
-  const ListeTaches({super.key, required this.taches, required this.maintenant, this.onTap});
+  const ListeTaches({super.key, required this.taches, required this.maintenant, this.onTap, this.integree = false});
 
   final List<Tache> taches;
   final DateTime maintenant;
   final ValueChanged<Tache>? onTap;
+
+  /// Placée dans une page qui défile déjà (carte de l'accueil) : simple colonne.
+  final bool integree;
 
   @override
   Widget build(BuildContext context) {
@@ -35,25 +38,24 @@ class ListeTaches extends StatelessWidget {
       return const EtatVide(icone: Icons.celebration, message: 'Aucune tâche pour les 7 prochains jours.');
     }
     final couleurs = Theme.of(context).colorScheme;
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
-      children: [
-        if (g[Urgence.enRetard]!.isNotEmpty) ...[
-          _Titre('En retard', g[Urgence.enRetard]!.length, couleurCritique),
-          for (final t in g[Urgence.enRetard]!)
-            _LigneTache(t, 'En retard de ${joursDeRetard(t, maintenant)} j', couleurCritique, onTap),
-        ],
-        _Titre('Aujourd\'hui', g[Urgence.aujourdhui]!.length, couleurs.primary),
-        if (g[Urgence.aujourdhui]!.isEmpty)
-          const ListTile(dense: true, title: Text('Rien de prévu aujourd\'hui.'))
-        else
-          for (final t in g[Urgence.aujourdhui]!) _LigneTache(t, t.assigneNom ?? 'Aujourd\'hui', couleurs.primary, onTap),
-        if (g[Urgence.aVenir]!.isNotEmpty) ...[
-          _Titre('À venir', g[Urgence.aVenir]!.length, couleurs.outline),
-          for (final t in g[Urgence.aVenir]!) _LigneTache(t, _jourLong.format(t.echeance), couleurs.outline, onTap),
-        ],
+    final lignes = <Widget>[
+      if (g[Urgence.enRetard]!.isNotEmpty) ...[
+        _Titre('En retard', g[Urgence.enRetard]!.length, couleurCritique),
+        for (final t in g[Urgence.enRetard]!)
+          _LigneTache(t, 'En retard de ${joursDeRetard(t, maintenant)} j', couleurCritique, onTap),
       ],
-    );
+      _Titre('Aujourd\'hui', g[Urgence.aujourdhui]!.length, couleurs.primary),
+      if (g[Urgence.aujourdhui]!.isEmpty)
+        const ListTile(dense: true, title: Text('Rien de prévu aujourd\'hui.'))
+      else
+        for (final t in g[Urgence.aujourdhui]!) _LigneTache(t, t.assigneNom ?? 'Aujourd\'hui', couleurs.primary, onTap),
+      if (g[Urgence.aVenir]!.isNotEmpty) ...[
+        _Titre('À venir', g[Urgence.aVenir]!.length, couleurs.outline),
+        for (final t in g[Urgence.aVenir]!) _LigneTache(t, _jourLong.format(t.echeance), couleurs.outline, onTap),
+      ],
+    ];
+    if (integree) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: lignes);
+    return ListView(padding: const EdgeInsets.only(bottom: 24), children: lignes);
   }
 }
 

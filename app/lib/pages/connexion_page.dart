@@ -8,6 +8,7 @@ import '../app/theme.dart';
 import '../data/depots.dart';
 import '../data/regroupement.dart';
 import '../widgets/etats.dart';
+import '../widgets/lepus_ui.dart';
 
 class ConnexionPage extends ConsumerStatefulWidget {
   const ConnexionPage({super.key});
@@ -54,27 +55,61 @@ class _ConnexionPageState extends ConsumerState<ConnexionPage> {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tons;
+    final f = t.fond;
+    final sombre = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Form(
-                key: _formulaire,
-                child: AutofillGroup(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    const Icon(Icons.pets, size: 64, color: vertLepus),
-                    const SizedBox(height: 8),
-                    Text('LEPUS',
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                              color: vertLepus,
-                              fontWeight: FontWeight.bold,
-                            )),
-                    const Text('Gestion d\'élevage de lapins', textAlign: TextAlign.center),
-                    const SizedBox(height: 32),
+      body: Stack(children: [
+        Positioned.fill(
+          child: ExcludeSemantics(
+            child: Image.asset(
+              'assets/images/accueil.jpg',
+              fit: BoxFit.cover,
+              alignment: const Alignment(-0.2, -0.6),
+              errorBuilder: (context, erreur, pile) => const SizedBox.shrink(),
+            ),
+          ),
+        ),
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  f.withValues(alpha: sombre ? 0.45 : 0.6),
+                  f.withValues(alpha: sombre ? 0 : 0.15),
+                  f.withValues(alpha: sombre ? 0 : 0.2),
+                  f.withValues(alpha: 0.85),
+                  f,
+                ],
+                stops: const [0, 0.18, 0.36, 0.58, 0.8],
+              ),
+            ),
+          ),
+        ),
+        SafeArea(
+          child: LayoutBuilder(
+            builder: (context, contraintes) => SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: contraintes.maxHeight - 56),
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 420),
+                    child: Form(
+                      key: _formulaire,
+                      child: AutofillGroup(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                    const Align(alignment: Alignment.centerLeft, child: LogoLepus(taille: 56)),
+                    const SizedBox(height: 14),
+                    Text('Toute votre ferme cunicole, dans votre poche.',
+                        style: TextStyle(fontSize: 20, height: 1.35, fontWeight: FontWeight.w300, color: t.texteDoux)),
+                    const SizedBox(height: 28),
                     TextFormField(
                       controller: _email,
                       keyboardType: TextInputType.emailAddress,
@@ -108,17 +143,21 @@ class _ConnexionPageState extends ConsumerState<ConnexionPage> {
                           : const Text('Se connecter'),
                     ),
                     const SizedBox(height: 12),
-                    TextButton(
+                    OutlinedButton(
                       onPressed: _enCours ? null : () => context.go('/inscription'),
                       child: const Text('Créer un compte'),
                     ),
-                  ]),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
         ),
-      ),
+      ]),
     );
   }
 }

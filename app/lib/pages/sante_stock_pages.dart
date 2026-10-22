@@ -9,6 +9,7 @@ import '../data/reproduction.dart';
 import '../data/sante_stock.dart';
 import '../widgets/etats.dart';
 import '../widgets/formulaires_sante_stock.dart';
+import '../widgets/defilant.dart';
 
 List<T> _donnees<T>(AsyncValue<List<T>> v) => v.maybeWhen(data: (l) => l, orElse: () => <T>[]);
 
@@ -99,7 +100,7 @@ class _SantePageState extends ConsumerState<SantePage> {
               ]),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                child: SegmentedButton<String>(
+                child: Defilant(child: SegmentedButton<String>(
                   segments: [
                     ButtonSegment(value: 'suivre', label: Text('À suivre ($aSuivre)')),
                     ButtonSegment(value: 'soins', label: Text('Soins (${tous.length})')),
@@ -107,7 +108,7 @@ class _SantePageState extends ConsumerState<SantePage> {
                   ],
                   selected: {_vue},
                   onSelectionChanged: (s) => setState(() => _vue = s.first),
-                ),
+                )),
               ),
               ...switch (_vue) {
                 'soins' => _listeSoins(tous),
@@ -445,7 +446,7 @@ class _StockPageState extends ConsumerState<StockPage> {
               ]),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-                child: SegmentedButton<String>(
+                child: Defilant(child: SegmentedButton<String>(
                   showSelectedIcon: false,
                   segments: const [
                     ButtonSegment(value: 'tous', label: Text('Tous')),
@@ -455,7 +456,7 @@ class _StockPageState extends ConsumerState<StockPage> {
                   ],
                   selected: {_filtre},
                   onSelectionChanged: (s) => setState(() => _filtre = s.first),
-                ),
+                )),
               ),
               if (alertes > 0)
                 Padding(
@@ -545,6 +546,7 @@ class _CarteProduit extends StatelessWidget {
 
 Future<void> _historique(BuildContext context, Produit p) => showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true, // au-dessus de la barre du bas
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => DraggableScrollableSheet(
@@ -578,7 +580,7 @@ class _Historique extends ConsumerWidget {
           for (final m in l)
             ListTile(
               dense: true,
-              leading: Icon(m.estEntree ? Icons.south_west : Icons.north_east, color: m.estEntree ? Colors.green.shade700 : null),
+              leading: Icon(m.estEntree ? Icons.south_west : Icons.north_east, color: m.estEntree ? couleurSucces : null),
               title: Text('${m.estEntree ? '+' : '−'}${quantiteTexte(m.quantite, produit.uniteStock)} · ${libellesMouvements[m.type] ?? m.type}'),
               subtitle: Text([
                 dateFr(m.date),

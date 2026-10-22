@@ -7,6 +7,7 @@ import '../data/elevage.dart';
 import '../data/reproduction.dart';
 import '../widgets/etats.dart';
 import '../widgets/formulaires_elevage.dart';
+import '../widgets/defilant.dart';
 
 // ---------------------------------------------------------------------
 // Portées
@@ -51,14 +52,14 @@ class _PorteesPageState extends ConsumerState<PorteesPage> {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                child: SegmentedButton<bool>(
+                child: Defilant(child: SegmentedButton<bool>(
                   segments: [
                     ButtonSegment(value: true, label: Text('Sous la mère (${actives.length})')),
                     ButtonSegment(value: false, label: Text('Sevrées ou perdues (${autres.length})')),
                   ],
                   selected: {_sousLaMere},
                   onSelectionChanged: (s) => setState(() => _sousLaMere = s.first),
-                ),
+                )),
               ),
               if (liste.isEmpty) const EtatVide(icone: Icons.child_friendly, message: 'Aucune portée.'),
               for (final p in liste)
@@ -190,14 +191,14 @@ class _LotsPageState extends ConsumerState<LotsPage> {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                child: SegmentedButton<bool>(
+                child: Defilant(child: SegmentedButton<bool>(
                   segments: [
                     ButtonSegment(value: true, label: Text('Actifs (${actifs.length} · $total lapins)')),
                     ButtonSegment(value: false, label: Text('Clôturés (${clos.length})')),
                   ],
                   selected: {_actifs},
                   onSelectionChanged: (s) => setState(() => _actifs = s.first),
-                ),
+                )),
               ),
               if (liste.isEmpty)
                 EtatVide(

@@ -13,6 +13,7 @@ import '../data/sante_stock.dart';
 import '../widgets/etats.dart';
 import '../widgets/formulaires_finances.dart';
 import '../widgets/formulaires_reproduction.dart';
+import '../widgets/defilant.dart';
 
 List<T> _donnees<T>(AsyncValue<List<T>> v) => v.maybeWhen(data: (l) => l, orElse: () => <T>[]);
 
@@ -120,7 +121,7 @@ class _VentesPageState extends ConsumerState<VentesPage> {
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                child: SegmentedButton<String>(
+                child: Defilant(child: SegmentedButton<String>(
                   segments: [
                     ButtonSegment(value: 'mois', label: Text('Ventes du mois (${duMois.length})')),
                     ButtonSegment(value: 'impayees', label: Text('À encaisser (${aEncaisser.length})')),
@@ -128,7 +129,7 @@ class _VentesPageState extends ConsumerState<VentesPage> {
                   ],
                   selected: {_vue},
                   onSelectionChanged: (s) => setState(() => _vue = s.first),
-                ),
+                )),
               ),
               if (_vue == 'recettes') ...[
                 if (autres.isEmpty) const EtatVide(icone: Icons.savings_outlined, message: 'Aucune autre recette.'),
@@ -185,6 +186,7 @@ class _CarteVente extends StatelessWidget {
 
 Future<void> _detailVente(BuildContext context, VenteVue v) => showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true, // au-dessus de la barre du bas
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => DraggableScrollableSheet(
@@ -416,6 +418,7 @@ class _CarteDepense extends StatelessWidget {
 
 Future<void> _detailDepense(BuildContext context, Depense d, Map<String, String> categories) => showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true, // au-dessus de la barre du bas
       showDragHandle: true,
       isScrollControlled: true,
       builder: (context) => SafeArea(

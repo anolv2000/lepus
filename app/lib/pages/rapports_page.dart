@@ -11,6 +11,7 @@ import '../data/reproduction.dart';
 import '../data/sante_stock.dart';
 import '../widgets/etats.dart';
 import '../widgets/liens.dart';
+import '../widgets/defilant.dart';
 
 class RapportsPage extends ConsumerStatefulWidget {
   const RapportsPage({super.key});
@@ -50,12 +51,12 @@ class _RapportsPageState extends ConsumerState<RapportsPage> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-            child: SegmentedButton<Periode>(
+            child: Defilant(child: SegmentedButton<Periode>(
               showSelectedIcon: false,
               segments: [for (final p in Periode.values) ButtonSegment(value: p, label: Text(libellesPeriodes[p]!))],
               selected: {_periode},
               onSelectionChanged: (s) => setState(() => _periode = s.first),
-            ),
+            )),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
@@ -142,7 +143,7 @@ class _RapportsPageState extends ConsumerState<RapportsPage> {
           _Chiffre(montantTexte(t.finance('ventes')), 'ventes (${t.finance('lapins_vendus').toInt()} lapins)'),
           _Chiffre(montantTexte(t.finance('charges')), 'charges'),
           _Chiffre(montantTexte(t.finance('resultat')), 'résultat (ventes − charges)',
-              couleur: t.finance('resultat') < 0 ? couleurCritique : Colors.green.shade700),
+              couleur: t.finance('resultat') < 0 ? couleurCritique : couleurSucces),
           _Chiffre(montantTexte(t.finance('investissements')), 'investissements'),
           _Chiffre(montantTexte(t.finance('encaisse')), 'encaissé'),
           _Chiffre(montantTexte(t.finance('reste_a_encaisser')), 'reste à encaisser (toutes ventes)'),
@@ -261,7 +262,7 @@ class _ParMois extends StatelessWidget {
               SizedBox(width: 120, child: Text(moisTexte(m.mois))),
               Expanded(
                 child: Column(children: [
-                  LinearProgressIndicator(value: m.ventes / maxi, minHeight: 8, color: Colors.green.shade600),
+                  LinearProgressIndicator(value: m.ventes / maxi, minHeight: 8, color: couleurSucces),
                   const SizedBox(height: 2),
                   LinearProgressIndicator(value: m.depenses / maxi, minHeight: 8, color: couleurAttention),
                 ]),

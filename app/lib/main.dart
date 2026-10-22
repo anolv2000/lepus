@@ -1,17 +1,24 @@
 // LEPUS 2 — Application de gestion d'élevage cunicole (iOS, Web ; Android plus tard).
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'app/apparence.dart';
 import 'app/config.dart';
 import 'app/router.dart';
 import 'app/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Licence de la police Outfit (SIL OFL), visible dans « À propos » / licences
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(['Outfit'], await rootBundle.loadString('assets/fonts/OFL.txt'));
+  });
   Intl.defaultLocale = 'fr_FR';
   await initializeDateFormatting('fr_FR');
 
@@ -31,7 +38,9 @@ class LepusApp extends ConsumerWidget {
     return MaterialApp.router(
       title: 'LEPUS',
       debugShowCheckedModeBanner: false,
-      theme: themeLepus(),
+      theme: themeLepus(sombre: false),
+      darkTheme: themeLepus(),
+      themeMode: ref.watch(apparenceProvider).mode,
       routerConfig: ref.watch(routeurProvider),
       locale: const Locale('fr', 'FR'),
       supportedLocales: const [Locale('fr', 'FR')],

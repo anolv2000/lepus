@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app/menu.dart';
+import 'lepus_ui.dart';
 
 /// Menu principal : panneau fixe sur grand écran, tiroir (☰) sur téléphone.
 class MenuLepus extends StatelessWidget {
@@ -31,8 +32,8 @@ class MenuLepus extends StatelessWidget {
       Padding(
         padding: const EdgeInsets.fromLTRB(28, 20, 16, 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('LEPUS', style: theme.textTheme.titleLarge?.copyWith(color: theme.colorScheme.primary, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 4),
+          const LogoLepus(taille: 28),
+          const SizedBox(height: 10),
           Text(ferme, style: theme.textTheme.bodyMedium, maxLines: 2, overflow: TextOverflow.ellipsis),
           Text(role, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline)),
         ]),
@@ -58,7 +59,7 @@ class MenuLepus extends StatelessWidget {
       selectedIndex: index < 0 ? null : index,
       onDestinationSelected: (i) => onChoix(rubriques[i]),
       elevation: fixe ? 0 : null,
-      backgroundColor: fixe ? theme.colorScheme.surfaceContainerLow : null,
+      backgroundColor: fixe ? Colors.transparent : null,
       children: enfants,
     );
   }

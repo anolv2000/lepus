@@ -14,6 +14,7 @@ import '../data/reproduction.dart';
 import '../widgets/etats.dart';
 import '../widgets/formulaires_personnel_paie.dart';
 import '../widgets/liens.dart';
+import '../widgets/defilant.dart';
 
 List<T> _donnees<T>(AsyncValue<List<T>> v) => v.maybeWhen(data: (l) => l, orElse: () => <T>[]);
 
@@ -68,14 +69,14 @@ class _PersonnelPageState extends ConsumerState<PersonnelPage> {
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                child: SegmentedButton<String>(
+                child: Defilant(child: SegmentedButton<String>(
                   segments: [
                     ButtonSegment(value: 'personnel', label: Text('Personnel ($actifs)')),
                     ButtonSegment(value: 'comptes', label: Text('Comptes de l\'application (${membres.where((m) => m.actif).length})')),
                   ],
                   selected: {_vue},
                   onSelectionChanged: (s) => setState(() => _vue = s.first),
-                ),
+                )),
               ),
               if (_vue == 'personnel') ...[
                 if (fiches.isEmpty) const EtatVide(icone: Icons.badge, message: 'Aucune fiche du personnel.'),
@@ -264,7 +265,7 @@ class _LignePaie extends ConsumerWidget {
     final (icone, couleur) = switch (b?.statut) {
       null => (Icons.radio_button_unchecked, Theme.of(context).colorScheme.outline),
       'brouillon' => (Icons.edit_note, couleurAttention),
-      'paye' => (Icons.check_circle, Colors.green.shade700),
+      'paye' => (Icons.check_circle, couleurSucces),
       _ => (Icons.payments_outlined, couleurAttention),
     };
     final Widget? action = switch (b?.statut) {
@@ -315,6 +316,7 @@ Future<void> _valider(BuildContext context, WidgetRef ref, BulletinVue b) async 
 
 Future<void> _detailBulletin(BuildContext context, BulletinVue b) => showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true, // au-dessus de la barre du bas
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => DraggableScrollableSheet(

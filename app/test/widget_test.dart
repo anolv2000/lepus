@@ -101,6 +101,10 @@ void main() {
 
     testWidgets('menu : sections, compteur d\'alertes, choix d\'une rubrique', (tester) async {
       Rubrique? choisie;
+      // Écran haut : le menu (liste paresseuse) affiche toutes ses sections sans défiler.
+      tester.view.physicalSize = const Size(1200, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       // La police des tests (Ahem) dessine chaque lettre comme un carré de 14 px :
       // on réduit le texte pour que les libellés tiennent dans le menu, comme avec la vraie police.
       await tester.pumpWidget(MaterialApp(

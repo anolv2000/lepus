@@ -11,6 +11,7 @@ import '../data/regroupement.dart';
 import '../data/reproduction.dart';
 import 'etats.dart';
 import 'formulaires_reproduction.dart';
+import 'defilant.dart';
 
 Future<bool> _ouvrir(BuildContext context, Widget formulaire) async =>
     (await showDialog<bool>(context: context, builder: (_) => formulaire)) ?? false;
@@ -253,7 +254,7 @@ class _FormulaireVenteState extends ConsumerState<FormulaireVente> with _Saisie 
           Text('Total : ${montantTexte(total)}', style: const TextStyle(fontWeight: FontWeight.bold)),
         ]),
         const SizedBox(height: 16),
-        SegmentedButton<String>(
+        Defilant(child: SegmentedButton<String>(
           segments: const [
             ButtonSegment(value: 'tout', label: Text('Payé')),
             ButtonSegment(value: 'partie', label: Text('Une partie')),
@@ -261,7 +262,7 @@ class _FormulaireVenteState extends ConsumerState<FormulaireVente> with _Saisie 
           ],
           selected: {_paye},
           onSelectionChanged: (s) => setState(() => _paye = s.first),
-        ),
+        )),
         if (_paye == 'partie') ...[
           const SizedBox(height: 12),
           TextField(
@@ -339,7 +340,7 @@ class _LigneVenteWidget extends StatelessWidget {
           ]),
           if (l.avecLapins) ...[
             const SizedBox(height: 12),
-            SegmentedButton<String>(
+            Defilant(child: SegmentedButton<String>(
               showSelectedIcon: false,
               segments: const [
                 ButtonSegment(value: 'lot', label: Text('Lot')),
@@ -353,7 +354,7 @@ class _LigneVenteWidget extends StatelessWidget {
                 if (s.first == 'animal') l.quantite = 1;
                 onChange();
               },
-            ),
+            )),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               key: ValueKey('source-${l.sourceType}-${sources.length}'),
@@ -414,7 +415,7 @@ class _LigneVenteWidget extends StatelessWidget {
             ),
             if (l.avecLapins) ...[
               const SizedBox(width: 12),
-              SegmentedButton<bool>(
+              Defilant(child: SegmentedButton<bool>(
                 showSelectedIcon: false,
                 segments: const [ButtonSegment(value: false, label: Text('/ tête')), ButtonSegment(value: true, label: Text('/ kg'))],
                 selected: {l.parKg},
@@ -422,7 +423,7 @@ class _LigneVenteWidget extends StatelessWidget {
                   l.parKg = s.first;
                   onChange();
                 },
-              ),
+              )),
             ],
           ]),
           const SizedBox(height: 8),
@@ -637,11 +638,11 @@ class _FormulaireDepenseState extends ConsumerState<FormulaireDepense> with _Sai
           Text('Total : ${montantTexte(total)}', style: const TextStyle(fontWeight: FontWeight.bold)),
         ]),
         const SizedBox(height: 16),
-        SegmentedButton<bool>(
+        Defilant(child: SegmentedButton<bool>(
           segments: const [ButtonSegment(value: true, label: Text('Payée')), ButtonSegment(value: false, label: Text('À payer'))],
           selected: {_payee},
           onSelectionChanged: (s) => setState(() => _payee = s.first),
-        ),
+        )),
         if (_payee) ...[
           const SizedBox(height: 12),
           _ModePaiement(modes: modes, valeur: _mode, onChange: (v) => setState(() => _mode = v)),

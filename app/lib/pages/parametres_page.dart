@@ -9,6 +9,7 @@ import '../data/parametres.dart';
 import '../data/regroupement.dart';
 import '../widgets/etats.dart';
 import '../widgets/formulaires_reproduction.dart';
+import '../widgets/defilant.dart';
 
 List<T> _donnees<T>(AsyncValue<List<T>> v) => v.maybeWhen(data: (l) => l, orElse: () => <T>[]);
 
@@ -437,11 +438,11 @@ class _FormulaireRaceState extends ConsumerState<_FormulaireRace> with _Saisie {
         enfants: [
           TextField(controller: _nom, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Nom')),
           const SizedBox(height: 16),
-          SegmentedButton<String>(
+          Defilant(child: SegmentedButton<String>(
             segments: [for (final e in libellesTypesRace.entries) ButtonSegment(value: e.key, label: Text(e.value))],
             selected: {_type},
             onSelectionChanged: (s) => setState(() => _type = s.first),
-          ),
+          )),
         ],
       );
 }

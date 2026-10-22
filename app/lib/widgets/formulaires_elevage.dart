@@ -11,6 +11,7 @@ import '../data/regroupement.dart';
 import '../data/reproduction.dart';
 import 'etats.dart';
 import 'formulaires_reproduction.dart';
+import 'defilant.dart';
 
 /// Ouvre un formulaire dans une boîte de dialogue ; true si une saisie a été faite.
 Future<bool> _ouvrir(BuildContext context, Widget formulaire) async =>
@@ -48,11 +49,11 @@ class _ChampPoids extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 12),
-        SegmentedButton<String>(
+        Defilant(child: SegmentedButton<String>(
           segments: const [ButtonSegment(value: 'g', label: Text('g')), ButtonSegment(value: 'kg', label: Text('kg'))],
           selected: {unite},
           onSelectionChanged: (s) => onUnite(s.first),
-        ),
+        )),
       ]);
 }
 
@@ -152,7 +153,7 @@ class _FormulaireControleState extends ConsumerState<FormulaireControle> with _S
         _ChampPoids(controleur: _poids, unite: _unite, onUnite: (u) => setState(() => _unite = u),
             libelle: 'Poids total de la portée (facultatif)'),
         const SizedBox(height: 16),
-        SegmentedButton<String>(
+        Defilant(child: SegmentedButton<String>(
           segments: const [
             ButtonSegment(value: 'normal', label: Text('Normal')),
             ButtonSegment(value: 'a_surveiller', label: Text('À surveiller')),
@@ -160,7 +161,7 @@ class _FormulaireControleState extends ConsumerState<FormulaireControle> with _S
           ],
           selected: {_etat},
           onSelectionChanged: (s) => setState(() => _etat = s.first),
-        ),
+        )),
         const SizedBox(height: 16),
         TextField(controller: _observations, decoration: const InputDecoration(labelText: 'Observations')),
       ],
@@ -648,14 +649,14 @@ class _FormulaireSelectionState extends ConsumerState<FormulaireSelection> with 
           decoration: const InputDecoration(labelText: 'Numéro de boucle', hintText: 'ex. J-A120'),
         ),
         const SizedBox(height: 16),
-        SegmentedButton<String>(
+        Defilant(child: SegmentedButton<String>(
           segments: const [
             ButtonSegment(value: 'F', label: Text('Femelle'), icon: Icon(Icons.female)),
             ButtonSegment(value: 'M', label: Text('Mâle'), icon: Icon(Icons.male)),
           ],
           selected: {_sexe},
           onSelectionChanged: (s) => setState(() => _sexe = s.first),
-        ),
+        )),
         const SizedBox(height: 16),
         DropdownButtonFormField<String>(
           initialValue: _couleur,

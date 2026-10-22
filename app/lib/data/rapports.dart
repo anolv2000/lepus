@@ -134,7 +134,7 @@ bool litFinances(String role) => _lecteursFinances.contains(role);
 String nomFichierExport(String jeu, DateTime quand) => '$jeu-${DateFormat('yyyyMMdd-HHmm').format(quand)}.csv';
 
 /// Produit le CSV (droits de l'utilisateur appliqués), le dépose dans le stockage privé
-/// « exports/<ferme>/… » et renvoie un lien de téléchargement valable 1 heure.
+/// `exports/<ferme>/…` et renvoie un lien de téléchargement valable 1 heure.
 Future<String> exporterCsv(SupabaseClient c, {required String fermeId, required String jeu}) async {
   final csv = await c.rpc('rpc_export_csv', params: {'p_ferme_id': fermeId, 'p_jeu': jeu}) as String;
   final chemin = '$fermeId/${nomFichierExport(jeu, DateTime.now())}';

@@ -27,6 +27,7 @@ class ReproductionPage extends ConsumerWidget {
     }
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => ouvrirSaillie(context),
         icon: const Icon(Icons.add),

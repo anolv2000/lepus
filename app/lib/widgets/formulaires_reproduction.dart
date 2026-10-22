@@ -11,6 +11,7 @@ import '../data/depots.dart';
 import '../data/regroupement.dart';
 import '../data/reproduction.dart';
 import 'etats.dart';
+import 'defilant.dart';
 
 /// Exécute [action] ; propose un motif de dérogation si la base le permet.
 /// Renvoie null si l'utilisateur renonce.
@@ -236,14 +237,14 @@ class _FormulaireSaillieState extends ConsumerState<FormulaireSaillie> {
             const SizedBox(height: 16),
             ChampDate(libelle: 'Date de la saillie', date: _date, onChange: (d) => setState(() => _date = d)),
             const SizedBox(height: 16),
-            SegmentedButton<String>(
+            Defilant(child: SegmentedButton<String>(
               segments: const [
                 ButtonSegment(value: 'naturelle', label: Text('Naturelle')),
                 ButtonSegment(value: 'insemination', label: Text('Insémination')),
               ],
               selected: {_type},
               onSelectionChanged: (s) => setState(() => _type = s.first),
-            ),
+            )),
           ];
         },
       ),
@@ -356,7 +357,7 @@ class _FormulairePalpationState extends ConsumerState<FormulairePalpation> {
         ChampDate(libelle: 'Date de la palpation', date: _date, premiere: widget.dateSaillie,
             onChange: (d) => setState(() => _date = d)),
         const SizedBox(height: 16),
-        SegmentedButton<String>(
+        Defilant(child: SegmentedButton<String>(
           emptySelectionAllowed: true,
           segments: const [
             ButtonSegment(value: 'positive', label: Text('Positive'), icon: Icon(Icons.check_circle_outline)),
@@ -365,7 +366,7 @@ class _FormulairePalpationState extends ConsumerState<FormulairePalpation> {
           ],
           selected: {?_resultat},
           onSelectionChanged: (s) => setState(() => _resultat = s.isEmpty ? null : s.first),
-        ),
+        )),
       ],
     );
   }

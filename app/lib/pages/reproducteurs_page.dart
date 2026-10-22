@@ -7,6 +7,7 @@ import '../app/theme.dart';
 import '../data/reproduction.dart';
 import '../widgets/etats.dart';
 import '../widgets/formulaires_reproduction.dart';
+import '../widgets/defilant.dart';
 
 Color couleurStatut(String? statut, ColorScheme c) => switch (statut) {
       'gestante' => couleurAttention,
@@ -64,7 +65,7 @@ class _ReproducteursPageState extends ConsumerState<ReproducteursPage> {
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: SegmentedButton<String>(
+                child: Defilant(child: SegmentedButton<String>(
                   segments: [
                     ButtonSegment(value: 'F', label: Text('Femelles ($nbF)')),
                     ButtonSegment(value: 'M', label: Text('Mâles (${liste.length - nbF})')),
@@ -72,7 +73,7 @@ class _ReproducteursPageState extends ConsumerState<ReproducteursPage> {
                   ],
                   selected: {_sexe},
                   onSelectionChanged: (s) => setState(() => _sexe = s.first),
-                ),
+                )),
               ),
               const SizedBox(height: 8),
               if (filtres.isEmpty) const EtatVide(icone: Icons.search_off, message: 'Aucun reproducteur trouvé.'),

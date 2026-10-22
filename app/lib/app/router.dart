@@ -10,6 +10,7 @@ import '../pages/fermes_page.dart';
 import '../pages/graphiques_page.dart';
 import '../pages/finances_pages.dart';
 import '../pages/inscription_page.dart';
+import '../pages/menu_page.dart';
 import '../pages/parametres_page.dart';
 import '../pages/personnel_paie_pages.dart';
 import '../pages/rapports_page.dart';
@@ -43,8 +44,11 @@ final routeurProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/inscription', builder: (context, etat) => const InscriptionPage()),
       GoRoute(path: '/fermes', builder: (context, etat) => const FermesPage()),
       ShellRoute(
-        builder: (context, etat, enfant) => CadreLepus(route: racineDe(etat.matchedLocation), child: enfant),
+        builder: (context, etat, enfant) =>
+            CadreLepus(route: racineDe(etat.matchedLocation), chemin: etat.matchedLocation, child: enfant),
         routes: [
+          // Écran « Menu » du téléphone (toutes les rubriques en tuiles)
+          GoRoute(path: '/menu', builder: (context, etat) => const MenuPage()),
           for (final r in rubriques)
             GoRoute(
               path: r.route,

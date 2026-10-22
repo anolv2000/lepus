@@ -10,6 +10,7 @@ class Rubrique {
     this.roles,
     this.etape,
     this.contenu = const [],
+    this.libelleCourt,
   });
 
   final String route;
@@ -26,16 +27,21 @@ class Rubrique {
   /// Ce que contiendra l'écran (affiché tant qu'il n'est pas construit).
   final List<String> contenu;
 
+  /// Libellé des tuiles du Menu (court, sur deux lignes au plus).
+  final String? libelleCourt;
+
+  String get court => libelleCourt ?? libelle;
+
   bool get disponible => etape == null;
 }
 
 const _finances = ['proprietaire', 'administrateur', 'responsable_elevage', 'comptable'];
 
 const rubriques = <Rubrique>[
-  Rubrique(route: '/accueil', libelle: 'Aujourd\'hui', icone: Icons.today, section: 'Terrain'),
-  Rubrique(route: '/alertes', libelle: 'Alertes', icone: Icons.notifications, section: 'Terrain'),
+  Rubrique(route: '/accueil', libelle: 'Aujourd\'hui', icone: Icons.calendar_today_outlined, section: 'Terrain'),
+  Rubrique(route: '/alertes', libelle: 'Alertes', icone: Icons.notifications_outlined, section: 'Terrain'),
   Rubrique(
-    route: '/reproducteurs', libelle: 'Reproducteurs', icone: Icons.pets, section: 'Terrain',
+    route: '/reproducteurs', libelle: 'Reproducteurs', icone: Icons.pets_outlined, section: 'Terrain',
     contenu: ['Liste des mâles et femelles par couleur de boucle', 'Fiche : statut reproductif, saillies, portées, pesées',
               'Achat ou sélection d\'un reproducteur'],
   ),
@@ -45,40 +51,40 @@ const rubriques = <Rubrique>[
               'Mise bas : création de la portée et de ses pesées'],
   ),
   Rubrique(
-    route: '/portees', libelle: 'Portées', icone: Icons.child_friendly, section: 'Terrain',
+    route: '/portees', libelle: 'Portées', icone: Icons.child_friendly_outlined, section: 'Terrain',
     contenu: ['Contrôle et pesée hebdomadaire', 'Adoption entre mères', 'Sevrage vers un lot', 'Mortalité'],
   ),
   Rubrique(
-    route: '/lots', libelle: 'Lots d\'engraissement', icone: Icons.groups, section: 'Terrain',
+    route: '/lots', libelle: 'Lots d\'engraissement', libelleCourt: 'Engraissement', icone: Icons.groups_outlined, section: 'Terrain',
     contenu: ['Effectif et mortalité de chaque lot', 'Pesées, transferts', 'Sélection de futurs reproducteurs'],
   ),
   Rubrique(
-    route: '/aliments', libelle: 'Aliments servis', icone: Icons.grass, section: 'Terrain',
+    route: '/aliments', libelle: 'Aliments servis', libelleCourt: 'Aliments', icone: Icons.grass_outlined, section: 'Terrain',
     contenu: ['Granulés servis matin et soir', 'Stock restant des aliments', 'Historique des 30 derniers jours'],
   ),
   Rubrique(
-    route: '/sante', libelle: 'Santé', icone: Icons.medical_services, section: 'Terrain',
+    route: '/sante', libelle: 'Santé', icone: Icons.medical_services_outlined, section: 'Terrain',
     contenu: ['Soins, vaccins, traitements', 'Délais d\'attente', 'Rappels', 'Investigations de mortalité'],
   ),
   Rubrique(
-    route: '/stock', libelle: 'Stock', icone: Icons.inventory_2, section: 'Terrain',
+    route: '/stock', libelle: 'Stock', icone: Icons.inventory_2_outlined, section: 'Terrain',
     contenu: ['Rations du jour (granulés)', 'Entrées, inventaire, pertes', 'Péremptions des médicaments'],
   ),
   Rubrique(
-    route: '/ventes', libelle: 'Ventes', icone: Icons.point_of_sale, section: 'Gestion', roles: _finances,
+    route: '/ventes', libelle: 'Ventes', icone: Icons.point_of_sale_outlined, section: 'Gestion', roles: _finances,
     contenu: ['Vente de lapins, reproducteurs, fumier…', 'Encaissements', 'Clients'],
   ),
   Rubrique(
-    route: '/depenses', libelle: 'Dépenses', icone: Icons.receipt_long, section: 'Gestion', roles: _finances,
+    route: '/depenses', libelle: 'Dépenses', icone: Icons.receipt_long_outlined, section: 'Gestion', roles: _finances,
     contenu: ['Saisie d\'une dépense (entrée en stock automatique)', 'Fournisseurs', 'Totaux par catégorie'],
   ),
   Rubrique(
-    route: '/paie', libelle: 'Paie', icone: Icons.payments, section: 'Gestion',
+    route: '/paie', libelle: 'Paie', icone: Icons.payments_outlined, section: 'Gestion',
     roles: ['proprietaire', 'comptable'],
     contenu: ['Bulletins : calcul, validation, paiement', 'Avances', 'Bulletin PDF'],
   ),
   Rubrique(
-    route: '/personnel', libelle: 'Personnel', icone: Icons.badge, section: 'Gestion',
+    route: '/personnel', libelle: 'Personnel', icone: Icons.badge_outlined, section: 'Gestion',
     roles: ['proprietaire', 'administrateur', 'comptable'],
     contenu: ['Fiches du personnel', 'Membres de la ferme et leurs rôles', 'Invitation par e-mail'],
   ),
@@ -87,11 +93,11 @@ const rubriques = <Rubrique>[
     contenu: ['Évolution de l\'effectif', 'Mortalité par groupe et taux', 'Naissances, sevrages, aliments', 'Ventes et charges'],
   ),
   Rubrique(
-    route: '/rapports', libelle: 'Rapports et exports', icone: Icons.insights, section: 'Gestion',
+    route: '/rapports', libelle: 'Rapports et exports', libelleCourt: 'Rapports', icone: Icons.insights_outlined, section: 'Gestion',
     contenu: ['Tableau de bord : effectifs, mortalité, croissance', 'Coûts et marges', 'Exports Excel (CSV)'],
   ),
   Rubrique(
-    route: '/parametres', libelle: 'Paramètres de la ferme', icone: Icons.settings, section: 'Administration',
+    route: '/parametres', libelle: 'Paramètres de la ferme', libelleCourt: 'Paramètres', icone: Icons.settings_outlined, section: 'Administration',
     roles: ['proprietaire', 'administrateur'],
     contenu: ['Couleurs de boucle et races', 'Délais (palpation, sevrage…) et seuils d\'alerte', 'Bâtiments et cages'],
   ),

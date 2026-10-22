@@ -74,15 +74,13 @@ class _Liste extends StatelessWidget {
 }
 
 class _ChampMontant extends StatelessWidget {
-  const _ChampMontant({required this.controleur, required this.libelle, this.actif = true});
+  const _ChampMontant({required this.controleur, required this.libelle});
   final TextEditingController controleur;
   final String libelle;
-  final bool actif;
 
   @override
   Widget build(BuildContext context) => TextField(
         controller: controleur,
-        enabled: actif,
         keyboardType: TextInputType.number,
         inputFormatters: _entier,
         decoration: InputDecoration(labelText: libelle, suffixText: 'FCFA'),

@@ -23,14 +23,27 @@ case "$cible" in
   web)
     flutter run -d chrome --web-port 8080 --dart-define-from-file=config/local.json ;;
   ios)
-    open -a Simulator
-    echo "Attente du simulateur…"
+    demarre() { xcrun simctl list devices booted | grep -Eo '\(([0-9A-F-]{36})\)' | head -1 | tr -d '()' || true; }
+    id=$(demarre)
+    if [ -z "$id" ]; then
+      # Aucun iPhone simulé allumé : on démarre le premier iPhone installé
+      dispo=$(xcrun simctl list devices available | grep -E '^[[:space:]]+iPhone' | head -1 | grep -Eo '\(([0-9A-F-]{36})\)' | tr -d '()' || true)
+      if [ -z "$dispo" ]; then
+        echo "Aucun iPhone simulé installé : Xcode > Réglages > Components > iOS, puis relancez."; exit 1
+      fi
+      echo "Démarrage de l'iPhone simulé…"
+      xcrun simctl boot "$dispo" || true
+    fi
+    # Ouvre l'app Simulator (livrée dans Xcode)
+    open -a Simulator 2>/dev/null \
+      || open "$(xcode-select -p)/Applications/Simulator.app" 2>/dev/null \
+      || echo "(App Simulator introuvable : l'iPhone tourne quand même en arrière-plan)"
     for i in $(seq 1 30); do
-      id=$(xcrun simctl list devices booted | grep -Eo '\(([0-9A-F-]{36})\)' | head -1 | tr -d '()') || true
+      id=$(demarre)
       [ -n "$id" ] && break
       sleep 2
     done
-    [ -z "${id:-}" ] && { echo "Aucun iPhone simulé démarré : ouvrez Simulator et choisissez un iPhone."; exit 1; }
+    [ -z "${id:-}" ] && { echo "L'iPhone simulé ne démarre pas : ouvrez Simulator et choisissez un iPhone."; exit 1; }
     flutter run -d "$id" --dart-define-from-file=config/local.json ;;
   *)
     echo "Usage : ./app/lancer.sh web | ios"; exit 1 ;;

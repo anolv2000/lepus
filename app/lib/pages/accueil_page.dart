@@ -1,18 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../app/session.dart';
+import '../app/theme.dart';
 import '../data/depots.dart';
+import '../data/elevage.dart';
 import '../data/modeles.dart';
+import '../data/regroupement.dart';
 import '../data/reproduction.dart';
 import '../data/sante_stock.dart';
 import '../widgets/formulaires_elevage.dart';
 import '../widgets/formulaires_reproduction.dart';
 import '../widgets/formulaires_sante_stock.dart';
 import '../widgets/etats.dart';
+import '../widgets/lepus_ui.dart';
 import '../widgets/listes.dart';
 
-/// « Aujourd'hui » : tâches en retard, du jour et des 7 prochains jours.
+/// « Aujourd'hui » : effectifs, tâches prioritaires (en retard, du jour), alertes, puis toutes les tâches.
 class AccueilPage extends ConsumerWidget {
   const AccueilPage({super.key});
 
@@ -21,13 +26,235 @@ class AccueilPage extends ConsumerWidget {
     final ferme = ref.watch(sessionProvider).ferme;
     if (ferme == null) return const SizedBox.shrink();
     final taches = ref.watch(tachesProvider(ferme.id));
+    final alertes = ref.watch(alertesProvider(ferme.id)).maybeWhen(data: (l) => l, orElse: () => const <Alerte>[]);
+    final animaux = ref.watch(animauxProvider(ferme.id)).maybeWhen(data: (l) => l, orElse: () => null);
+    final portees = ref.watch(porteesProvider(ferme.id)).maybeWhen(data: (l) => l, orElse: () => null);
+    final lots = ref.watch(lotsProvider(ferme.id)).maybeWhen(data: (l) => l, orElse: () => null);
+    final maintenant = DateTime.now();
+
+    String n(int? x) => x == null ? '…' : '$x';
+    final femelles = animaux?.where((a) => a.estFemelle).length;
+    final males = animaux == null ? null : animaux.length - femelles!;
+    final sousMere = portees?.where((p) => p.statut == 'allaitement').length;
+    final enLots = lots?.where((l) => l.actif).fold<int>(0, (total, l) => total + l.effectif);
+    final critiques = alertes.where((a) => a.gravite == Gravite.critique).length;
+    final t = context.tons;
+
     return RefreshIndicator(
       onRefresh: () => actualiserTout(ref, ferme.id),
-      child: taches.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => EtatErreur(erreur: e, reessayer: () => ref.invalidate(tachesProvider(ferme.id))),
-        data: (l) => ListeTaches(taches: l, maintenant: DateTime.now(), onTap: (t) => ouvrirTache(context, ref, t, ferme.id)),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        children: [
+          SizedBox(
+            height: 46,
+            child: ListView(scrollDirection: Axis.horizontal, clipBehavior: Clip.none, children: [
+              _Puce('Femelles · ${n(femelles)}', icone: Icons.female, accent: true, onTap: () => context.go('/reproducteurs')),
+              _Puce('Mâles · ${n(males)}', icone: Icons.male, onTap: () => context.go('/reproducteurs')),
+              _Puce('Portées · ${n(sousMere)}', onTap: () => context.go('/portees')),
+              _Puce('Engraissement · ${n(enLots)}', onTap: () => context.go('/lots')),
+            ]),
+          ),
+          const SizedBox(height: 22),
+          taches.when(
+            loading: () => const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
+            error: (e, _) => EtatErreur(erreur: e, reessayer: () => ref.invalidate(tachesProvider(ferme.id))),
+            data: (l) => _CarteDuJour(taches: l, maintenant: maintenant, onTap: (x) => ouvrirTache(context, ref, x, ferme.id)),
+          ),
+          const SizedBox(height: 14),
+          CarteVerre(
+            rayon: 22,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            onTap: () => context.go('/alertes'),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Alertes', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
+                  const SizedBox(height: 3),
+                  Text(
+                    alertes.isEmpty
+                        ? 'Aucune alerte en cours'
+                        : '${alertes.length} en attente${critiques > 0 ? ' · $critiques critique${critiques > 1 ? 's' : ''}' : ''}',
+                    style: TextStyle(fontSize: 12, color: t.texteDiscret),
+                  ),
+                ]),
+              ),
+              if (critiques > 0) ...[
+                const PastilleStatut(texte: 'Critique', couleur: couleurCritique),
+                const SizedBox(width: 6),
+              ],
+              Icon(Icons.chevron_right, color: t.texteDiscret),
+            ]),
+          ),
+          ...taches.maybeWhen<List<Widget>>(
+            data: (l) => l.isEmpty
+                ? const <Widget>[]
+                : [
+                    const TitreSection('Toutes les tâches'),
+                    CarteVerre(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: ListeTaches(
+                        taches: l,
+                        maintenant: maintenant,
+                        integree: true,
+                        onTap: (x) => ouvrirTache(context, ref, x, ferme.id),
+                      ),
+                    ),
+                  ],
+            orElse: () => const <Widget>[],
+          ),
+        ],
       ),
+    );
+  }
+}
+
+/// Pastille d'effectif (raccourci vers la rubrique).
+class _Puce extends StatelessWidget {
+  const _Puce(this.texte, {required this.onTap, this.icone, this.accent = false});
+
+  final String texte;
+  final VoidCallback onTap;
+  final IconData? icone;
+  final bool accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tons;
+    final forme = StadiumBorder(side: BorderSide(color: accent ? t.accentBordure : t.bordure));
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Material(
+        color: accent ? t.accentFond : t.verre,
+        shape: forme,
+        child: InkWell(
+          customBorder: forme,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (icone != null) ...[Icon(icone, size: 18, color: t.accent), const SizedBox(width: 6)],
+              Text(texte, style: const TextStyle(fontSize: 14)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Carte « À faire aujourd'hui » : tâches en retard puis du jour, en tuiles.
+class _CarteDuJour extends StatelessWidget {
+  const _CarteDuJour({required this.taches, required this.maintenant, required this.onTap});
+
+  final List<Tache> taches;
+  final DateTime maintenant;
+  final ValueChanged<Tache> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tons;
+    final g = grouperTaches(taches, maintenant);
+    final retard = g[Urgence.enRetard]!;
+    final prioritaires = [...retard, ...g[Urgence.aujourdhui]!];
+    return CarteVerre(
+      rayon: 26,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(Icons.auto_awesome, size: 16, color: t.accent),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('À faire aujourd\'hui', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
+              const SizedBox(height: 2),
+              Text(
+                prioritaires.isEmpty
+                    ? 'Rien d\'urgent'
+                    : '${prioritaires.length} tâche${prioritaires.length > 1 ? 's' : ''} · en retard d\'abord',
+                style: TextStyle(fontSize: 12, color: t.texteDiscret),
+              ),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 14),
+        if (prioritaires.isEmpty)
+          Text('Rien de prévu ni en retard aujourd\'hui.', style: TextStyle(color: t.texteDoux))
+        else
+          LayoutBuilder(builder: (context, contraintes) {
+            final nb = contraintes.maxWidth >= 560 ? 4 : 3;
+            final visibles = prioritaires.take(nb).toList();
+            return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              for (var i = 0; i < nb; i++) ...[
+                if (i > 0) const SizedBox(width: 10),
+                Expanded(
+                  child: i < visibles.length
+                      ? _TuileTache(
+                          tache: visibles[i],
+                          enRetard: retard.contains(visibles[i]),
+                          sousTitre: retard.contains(visibles[i])
+                              ? 'En retard de ${joursDeRetard(visibles[i], maintenant)} j'
+                              : visibles[i].assigneNom ?? 'Aujourd\'hui',
+                          enAvant: i == 0,
+                          onTap: () => onTap(visibles[i]),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ]);
+          }),
+        if (prioritaires.length > 3) ...[
+          const SizedBox(height: 10),
+          Text('Les ${prioritaires.length} tâches sont détaillées dans la liste ci-dessous.',
+              style: TextStyle(fontSize: 12, color: t.texteDiscret)),
+        ],
+      ]),
+    );
+  }
+}
+
+class _TuileTache extends StatelessWidget {
+  const _TuileTache({
+    required this.tache,
+    required this.sousTitre,
+    required this.enRetard,
+    required this.enAvant,
+    required this.onTap,
+  });
+
+  final Tache tache;
+  final String sousTitre;
+  final bool enRetard;
+  final bool enAvant;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tons;
+    final sombre = Theme.of(context).brightness == Brightness.dark;
+    return CarteVerre(
+      rayon: 18,
+      padding: const EdgeInsets.all(10),
+      surbrillance: enAvant,
+      onTap: onTap,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Container(
+          height: 74,
+          width: double.infinity,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            gradient: sombre
+                ? const LinearGradient(colors: [Color(0xFF3A3326), Color(0xFF24201A)], begin: Alignment.topLeft, end: Alignment.bottomRight)
+                : LinearGradient(colors: [t.accentFond, t.accentFond.withValues(alpha: 0.12)]),
+          ),
+          child: Icon(iconeTache(tache.type), size: 30, color: t.accent),
+        ),
+        const SizedBox(height: 10),
+        Text(tache.titre, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, height: 1.25)),
+        const SizedBox(height: 2),
+        Text(sousTitre,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 12, color: enRetard ? couleurCritique : t.texteDoux)),
+      ]),
     );
   }
 }

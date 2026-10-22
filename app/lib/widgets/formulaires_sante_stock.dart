@@ -12,6 +12,7 @@ import '../data/reproduction.dart';
 import '../data/sante_stock.dart';
 import 'etats.dart';
 import 'formulaires_reproduction.dart';
+import 'defilant.dart';
 
 Future<bool> _ouvrir(BuildContext context, Widget formulaire) async =>
     (await showDialog<bool>(context: context, builder: (_) => formulaire)) ?? false;
@@ -283,7 +284,7 @@ class _FormulaireSoinState extends ConsumerState<FormulaireSoin> with _Saisie {
           onChanged: (v) => setState(() => _type = v),
         ),
         const SizedBox(height: 16),
-        SegmentedButton<String>(
+        Defilant(child: SegmentedButton<String>(
           showSelectedIcon: false,
           segments: [
             const ButtonSegment(value: 'lot', label: Text('Lot')),
@@ -300,7 +301,7 @@ class _FormulaireSoinState extends ConsumerState<FormulaireSoin> with _Saisie {
                     _sujetId = null;
                     _nb.text = s.first == 'animal' ? '1' : '';
                   }),
-        ),
+        )),
         if (_sujetType != 'aucun') ...[
           const SizedBox(height: 16),
           DropdownButtonFormField<String>(
@@ -475,11 +476,11 @@ class _FormulaireRationState extends ConsumerState<FormulaireRation> with _Saisi
       enfants: [
         ChampDate(libelle: 'Date', date: _date, onChange: (d) => setState(() => _date = d)),
         const SizedBox(height: 16),
-        SegmentedButton<String>(
+        Defilant(child: SegmentedButton<String>(
           segments: [for (final e in libellesMoments.entries) ButtonSegment(value: e.key, label: Text(e.value))],
           selected: {_moment},
           onSelectionChanged: (s) => setState(() => _moment = s.first),
-        ),
+        )),
         const SizedBox(height: 16),
         DropdownButtonFormField<String>(
           initialValue: _cible,
@@ -515,7 +516,7 @@ class _FormulaireRationState extends ConsumerState<FormulaireRation> with _Saisi
             ),
             if (p.uniteAchat != null) ...[
               const SizedBox(width: 12),
-              SegmentedButton<String>(
+              Defilant(child: SegmentedButton<String>(
                 showSelectedIcon: false,
                 segments: [
                   ButtonSegment(value: p.uniteStock, label: Text(p.uniteStock)),
@@ -523,7 +524,7 @@ class _FormulaireRationState extends ConsumerState<FormulaireRation> with _Saisi
                 ],
                 selected: {_unites[p.id] ?? p.uniteStock},
                 onSelectionChanged: (s) => setState(() => _unites[p.id] = s.first),
-              ),
+              )),
             ],
           ]),
           const SizedBox(height: 12),
@@ -817,7 +818,7 @@ class _FormulaireAchatState extends ConsumerState<FormulaireAchat> with _Saisie 
             ),
             const SizedBox(width: 12),
             if (p.uniteAchat != null)
-              SegmentedButton<String>(
+              Defilant(child: SegmentedButton<String>(
                 showSelectedIcon: false,
                 segments: [
                   ButtonSegment(value: p.uniteAchat!, label: Text(p.uniteAchat!)),
@@ -825,7 +826,7 @@ class _FormulaireAchatState extends ConsumerState<FormulaireAchat> with _Saisie 
                 ],
                 selected: {unite!},
                 onSelectionChanged: (s) => setState(() => _unite = s.first),
-              )
+              ))
             else
               Text(uniteTexte(p.uniteStock, 2)),
           ]),
@@ -1098,7 +1099,7 @@ class _FormulaireInvestigationState extends ConsumerState<FormulaireInvestigatio
       enCours: enCours,
       valider: _valider,
       enfants: [
-        SegmentedButton<String>(
+        Defilant(child: SegmentedButton<String>(
           showSelectedIcon: false,
           segments: [
             const ButtonSegment(value: 'lot', label: Text('Lot')),
@@ -1113,7 +1114,7 @@ class _FormulaireInvestigationState extends ConsumerState<FormulaireInvestigatio
                     _perimetre = s.first;
                     _sujet = null;
                   }),
-        ),
+        )),
         if (_perimetre != 'ferme') ...[
           const SizedBox(height: 16),
           DropdownButtonFormField<String>(
@@ -1354,7 +1355,7 @@ class _FormulaireSuiviActionState extends ConsumerState<FormulaireSuiviAction> w
         enfants: [
           Text(widget.action.description, style: Theme.of(context).textTheme.bodyLarge),
           const SizedBox(height: 16),
-          SegmentedButton<String>(
+          Defilant(child: SegmentedButton<String>(
             segments: const [
               ButtonSegment(value: 'en_cours', label: Text('En cours')),
               ButtonSegment(value: 'faite', label: Text('Faite')),
@@ -1362,7 +1363,7 @@ class _FormulaireSuiviActionState extends ConsumerState<FormulaireSuiviAction> w
             ],
             selected: {_statut},
             onSelectionChanged: (s) => setState(() => _statut = s.first),
-          ),
+          )),
           const SizedBox(height: 16),
           TextField(
             controller: _resultat,
