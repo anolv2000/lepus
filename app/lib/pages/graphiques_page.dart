@@ -16,9 +16,9 @@ import '../widgets/lepus_ui.dart';
 
 // Couleurs des séries : lisibles sur fond sombre comme sur fond clair.
 const _bleu = couleurInfo;
-const _orange = couleurAttention;
+const _orange = terreCuite;
 const _rouge = couleurCritique;
-const _violet = Color(0xFF9B6BD0);
+const _violet = Color(0xFF7A62CC);
 
 class GraphiquesPage extends ConsumerStatefulWidget {
   const GraphiquesPage({super.key});
@@ -96,7 +96,7 @@ class _Effectif extends StatelessWidget {
       _Graphique(
         titre: 'Évolution de l\'effectif (fin de ${s.pas == 'semaine' ? 'semaine' : 'mois'})',
         series: [
-          _Serie('Total', orGraphique, [for (final x in p) x.total.toDouble()]),
+          _Serie('Total', couleurV2(context, TonV2.vert), [for (final x in p) x.total.toDouble()]),
           _Serie('Reproducteurs', _violet, [for (final x in p) x.reproducteurs.toDouble()]),
           _Serie('Sous la mère', _bleu, [for (final x in p) x.sousLaMere.toDouble()]),
           _Serie('Engraissement', _orange, [for (final x in p) x.engraissement.toDouble()]),
@@ -123,7 +123,7 @@ class _Mortalite extends StatelessWidget {
         ('${p.fold<int>(0, (a, x) => a + x.mortsSousLaMere)}', 'sous la mère'),
         ('${p.fold<int>(0, (a, x) => a + x.mortsEngraissement)}', 'en engraissement'),
         ('${p.fold<int>(0, (a, x) => a + x.mortsReproducteurs)}', 'reproducteurs'),
-      ], couleurPremier: s.morts > 0 ? couleurAttention : null),
+      ], couleurPremier: s.morts > 0 ? couleurV2(context, TonV2.terre) : null),
       _Graphique(
         titre: 'Morts par ${s.pas == 'semaine' ? 'semaine' : 'mois'}',
         empile: true,
@@ -166,7 +166,7 @@ class _Production extends StatelessWidget {
         barres: true,
         series: [
           _Serie('Nés vivants', _bleu, [for (final x in p) x.naissances.toDouble()]),
-          _Serie('Sevrés', orGraphique, [for (final x in p) x.sevres.toDouble()]),
+          _Serie('Sevrés', couleurV2(context, TonV2.vert), [for (final x in p) x.sevres.toDouble()]),
         ],
         etiquettes: [for (final x in p) s.etiquette(x)],
       ),
@@ -200,7 +200,7 @@ class _Ventes extends StatelessWidget {
         titre: 'Ventes et charges (FCFA)',
         barres: true,
         series: [
-          _Serie('Ventes', orGraphique, [for (final x in p) x.ventes ?? 0]),
+          _Serie('Ventes', couleurV2(context, TonV2.vert), [for (final x in p) x.ventes ?? 0]),
           _Serie('Charges', _orange, [for (final x in p) x.charges ?? 0]),
         ],
         etiquettes: [for (final x in p) s.etiquette(x)],
@@ -232,27 +232,45 @@ class _Chiffres extends StatelessWidget {
   final Color? couleurPremier;
 
   @override
-  Widget build(BuildContext context) => Card(
-        margin: const EdgeInsets.only(top: 12),
-        child: Padding(
-          padding: const EdgeInsets.all(4),
-          child: Wrap(children: [
+  Widget build(BuildContext context) {
+    // Grille v2 : chiffres centrés, séparés par de fins traits (4 par ligne au plus)
+    final n = chiffres.length;
+    final colonnes = n <= 4 ? n : 3;
+    final bordure = context.tons.bordure;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: CarteVerre(
+        rayon: 18,
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
+        child: LayoutBuilder(builder: (context, c) {
+          final l = c.maxWidth / colonnes;
+          return Wrap(runSpacing: 14, children: [
             for (final (i, (valeur, libelle)) in chiffres.indexed)
-              SizedBox(
-                width: 160,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(valeur,
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w600, color: i == 0 ? couleurPremier : null)),
-                    Text(libelle, style: TextStyle(color: Theme.of(context).colorScheme.outline)),
-                  ]),
+              Container(
+                width: l,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                decoration: BoxDecoration(
+                  border: (i % colonnes) < colonnes - 1 && i < n - 1 ? Border(right: BorderSide(color: bordure)) : null,
                 ),
+                child: Column(children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(valeur,
+                        style: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w700,
+                          color: i == 0 ? (couleurPremier ?? context.tons.accent) : null,
+                        )),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(libelle, textAlign: TextAlign.center, style: TextStyle(fontSize: 11, height: 1.25, color: context.tons.texteDiscret)),
+                ]),
               ),
-          ]),
-        ),
-      );
+          ]);
+        }),
+      ),
+    );
+  }
 }
 
 class _Serie {
@@ -373,12 +391,13 @@ class _Graphique extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vide = series.every((s) => s.valeurs.every((v) => v == 0));
-    return Card(
-      margin: const EdgeInsets.only(top: 12),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 12, 16, 12),
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: CarteVerre(
+        rayon: 18,
+        padding: const EdgeInsets.fromLTRB(14, 14, 16, 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(titre, style: Theme.of(context).textTheme.titleMedium),
+          Text(titre, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
           if (aide != null)
             Padding(
               padding: const EdgeInsets.only(top: 2),

@@ -60,8 +60,8 @@ class _RapportsPageState extends ConsumerState<RapportsPage> {
             )),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-            child: Text('Du ${dateFr(debut)} au ${dateFr(fin)}', style: TextStyle(color: Theme.of(context).colorScheme.outline)),
+            padding: const EdgeInsets.fromLTRB(2, 6, 2, 0),
+            child: Text('Du ${dateFr(debut)} au ${dateFr(fin)}', style: TextStyle(color: context.tons.texteDiscret)),
           ),
           ...switch (tableau) {
             AsyncData(:final value) => _sections(context, value),
@@ -70,7 +70,7 @@ class _RapportsPageState extends ConsumerState<RapportsPage> {
           },
           const _Titre('Exports Excel (CSV)'),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: EdgeInsets.zero,
             child: Wrap(spacing: 8, runSpacing: 8, children: [
               for (final j in jeuxExport.where((j) => !j.finances || litFinances(ferme.role)))
                 OutlinedButton.icon(
@@ -83,7 +83,7 @@ class _RapportsPageState extends ConsumerState<RapportsPage> {
             ]),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+            padding: const EdgeInsets.fromLTRB(2, 10, 2, 0),
             child: Text('Tout l\'historique de la ferme, séparateur « ; », lisible par Excel. Le lien reste valable 1 heure.',
                 style: TextStyle(color: Theme.of(context).colorScheme.outline)),
           ),
@@ -94,68 +94,91 @@ class _RapportsPageState extends ConsumerState<RapportsPage> {
 
   List<Widget> _sections(BuildContext context, TableauDeBord t) {
     final f = t.finances;
-    return [
-      // Effectifs
-      const _Titre('Effectifs aujourd\'hui'),
+    final effectifs = _Section('Effectifs aujourd\'hui', [
       _Grille([
         _Chiffre('${t.effectif('effectif_total')}', 'lapins au total'),
-        _Chiffre('${t.effectif('femelles_reproductrices')} / ${t.effectif('males_reproducteurs')}', 'femelles / mâles reproducteurs'),
+        _Chiffre('${t.effectif('femelles_reproductrices')} / ${t.effectif('males_reproducteurs')}', 'femelles / mâles'),
         _Chiffre('${t.effectif('femelles_gestantes')}', 'femelles gestantes'),
         _Chiffre('${t.effectif('femelles_allaitantes')}', 'femelles allaitantes'),
         _Chiffre('${t.effectif('lapereaux_sous_mere')}', 'lapereaux sous la mère'),
-        _Chiffre('${t.effectif('lapins_engraissement')}', 'lapins en engraissement'),
+        _Chiffre('${t.effectif('lapins_engraissement')}', 'en engraissement'),
       ]),
-
-      // Reproduction
-      const _Titre('Reproduction'),
+    ]);
+    final reproduction = _Section('Reproduction', [
       _Grille([
         _Chiffre('${t.repro('saillies')}', 'saillies'),
         _Chiffre(pourcentTexte(t.tauxPalpationPositive), 'palpations positives (${t.repro('palpations')})'),
         _Chiffre('${t.repro('mises_bas')}', 'mises bas'),
-        _Chiffre(t.nesVivantsParPortee == null ? '—' : nombreTexte(t.nesVivantsParPortee!), 'nés vivants par portée'),
+        _Chiffre(t.nesVivantsParPortee == null ? '—' : nombreTexte(t.nesVivantsParPortee!), 'nés vivants / portée'),
         _Chiffre(pourcentTexte(t.tauxMortinatalite), 'morts-nés (${t.repro('nes_morts')})',
-            couleur: (t.tauxMortinatalite ?? 0) > 0.2 ? couleurCritique : null),
+            couleur: (t.tauxMortinatalite ?? 0) > 0.2 ? couleurV2(context, TonV2.rouge) : null),
         _Chiffre('${t.repro('sevres')}', 'lapereaux sevrés'),
       ]),
-
-      // Mortalité
-      const _Titre('Mortalité'),
+    ]);
+    final mortalite = _Section('Mortalité', [
       _Grille([
-        _Chiffre('${t.morts('total')}', 'morts sur la période', couleur: t.morts('total') > 0 ? couleurAttention : null),
+        _Chiffre('${t.morts('total')}', 'morts sur la période', couleur: t.morts('total') > 0 ? couleurV2(context, TonV2.terre) : null),
         _Chiffre('${t.morts('sous_la_mere')}', 'sous la mère'),
         _Chiffre('${t.morts('engraissement')}', 'en engraissement'),
         _Chiffre('${t.morts('reproducteurs')}', 'reproducteurs'),
       ]),
       _Barres(t.mortsParCause, format: (v) => '${v.toInt()}'),
-
-      // Alimentation et santé
-      const _Titre('Aliments servis et soins'),
+    ]);
+    final aliments = _Section('Aliments servis et soins', [
       _Barres(t.alimentation, format: (v) => nombreTexte(v), vide: 'Aucun aliment servi enregistré.', avecUnite: true),
+      const SizedBox(height: 10),
       _Grille([
-        if (f != null) _Chiffre(montantTexte(t.valeurAlimentation), 'valeur des aliments servis'),
+        if (f != null) _Chiffre(montantTexte(t.valeurAlimentation), 'aliments servis'),
         _Chiffre('${(t.sante['soins'] as num?)?.toInt() ?? 0}', 'soins (${(t.sante['sujets'] as num?)?.toInt() ?? 0} lapins)'),
-        if (f != null) _Chiffre(montantTexte((t.sante['cout'] as num?) ?? 0), 'coût des produits de soin'),
+        if (f != null) _Chiffre(montantTexte((t.sante['cout'] as num?) ?? 0), 'coût des soins'),
       ]),
-
-      // Finances
-      if (f != null) ...[
-        const _Titre('Finances'),
-        _Grille([
-          _Chiffre(montantTexte(t.finance('ventes')), 'ventes (${t.finance('lapins_vendus').toInt()} lapins)'),
-          _Chiffre(montantTexte(t.finance('charges')), 'charges'),
-          _Chiffre(montantTexte(t.finance('resultat')), 'résultat (ventes − charges)',
-              couleur: t.finance('resultat') < 0 ? couleurCritique : couleurSucces),
-          _Chiffre(montantTexte(t.finance('investissements')), 'investissements'),
-          _Chiffre(montantTexte(t.finance('encaisse')), 'encaissé'),
-          _Chiffre(montantTexte(t.finance('reste_a_encaisser')), 'reste à encaisser (toutes ventes)'),
-          _Chiffre(montantTexte(t.finance('reste_a_payer')), 'dépenses à payer'),
+    ]);
+    return [
+      _Paire(effectifs, reproduction),
+      _Paire(mortalite, aliments),
+      if (f != null)
+        _Section('Finances', [
+          _Grille([
+            _Chiffre(montantTexte(t.finance('ventes')), 'ventes (${t.finance('lapins_vendus').toInt()} lapins)'),
+            _Chiffre(montantTexte(t.finance('charges')), 'charges'),
+            _Chiffre(montantTexte(t.finance('resultat')), 'résultat (ventes − charges)',
+                couleur: couleurV2(context, t.finance('resultat') < 0 ? TonV2.rouge : TonV2.vert)),
+            _Chiffre(montantTexte(t.finance('investissements')), 'investissements'),
+            _Chiffre(montantTexte(t.finance('encaisse')), 'encaissé'),
+            _Chiffre(montantTexte(t.finance('reste_a_encaisser')), 'reste à encaisser'),
+            _Chiffre(montantTexte(t.finance('reste_a_payer')), 'dépenses à payer'),
+          ]),
+          if (t.parMois.length > 1) ...[const SizedBox(height: 10), _ParMois(t.parMois)],
+          const SizedBox(height: 10),
+          _Barres(t.depensesParCategorie, format: (v) => montantTexte(v), vide: 'Aucune dépense sur la période.', titre: 'Dépenses par catégorie'),
         ]),
-        if (t.parMois.length > 1) _ParMois(t.parMois),
-        const Padding(padding: EdgeInsets.fromLTRB(20, 12, 20, 0), child: Text('Dépenses par catégorie')),
-        _Barres(t.depensesParCategorie, format: (v) => montantTexte(v), vide: 'Aucune dépense sur la période.'),
-      ],
     ];
   }
+}
+
+/// Une section : titre en deux tons puis son contenu.
+class _Section extends StatelessWidget {
+  const _Section(this.titre, this.enfants);
+  final String titre;
+  final List<Widget> enfants;
+
+  @override
+  Widget build(BuildContext context) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_Titre(titre), ...enfants]);
+}
+
+/// Deux sections côte à côte sur grand écran, l'une sous l'autre sinon.
+class _Paire extends StatelessWidget {
+  const _Paire(this.a, this.b);
+  final Widget a;
+  final Widget b;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, c) => c.maxWidth >= 900
+            ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: a), const SizedBox(width: 18), Expanded(child: b)])
+            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [a, b]),
+      );
 }
 
 class _Titre extends StatelessWidget {
@@ -163,22 +186,51 @@ class _Titre extends StatelessWidget {
   final String texte;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 6),
-        child: Text(texte.toUpperCase(),
-            style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600, letterSpacing: 1.1)),
-      );
+  Widget build(BuildContext context) {
+    // Titre v2 en deux tons : premier mot, puis la suite en vert (or en sombre)
+    final i = texte.indexOf(' ');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 22, 2, 10),
+      child: Text.rich(
+        TextSpan(children: [
+          TextSpan(text: i < 0 ? texte : '${texte.substring(0, i)} '),
+          if (i >= 0) TextSpan(text: texte.substring(i + 1), style: TextStyle(color: context.tons.accent)),
+        ]),
+        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: -0.3),
+      ),
+    );
+  }
 }
 
+/// Chiffres clés en grille (3 colonnes, 2 pour 4 chiffres), séparés par de fins traits.
 class _Grille extends StatelessWidget {
-  const _Grille(this.enfants);
-  final List<Widget> enfants;
+  const _Grille(this.chiffres);
+  final List<_Chiffre> chiffres;
 
   @override
-  Widget build(BuildContext context) => Card(
-        margin: EdgeInsets.zero,
-        child: Padding(padding: const EdgeInsets.all(4), child: Wrap(children: enfants)),
-      );
+  Widget build(BuildContext context) {
+    final n = chiffres.length;
+    final colonnes = n == 4 ? 2 : (n < 3 ? n : 3);
+    final bordure = context.tons.bordure;
+    return CarteVerre(
+      rayon: 18,
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
+      child: LayoutBuilder(builder: (context, c) {
+        final l = c.maxWidth / colonnes;
+        return Wrap(runSpacing: 14, children: [
+          for (var i = 0; i < n; i++)
+            Container(
+              width: l,
+              decoration: BoxDecoration(
+                border: (i % colonnes) < colonnes - 1 && i < n - 1 ? Border(right: BorderSide(color: bordure)) : null,
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: chiffres[i],
+            ),
+        ]);
+      }),
+    );
+  }
 }
 
 class _Chiffre extends StatelessWidget {
@@ -188,57 +240,64 @@ class _Chiffre extends StatelessWidget {
   final Color? couleur;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-        width: 175,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(valeur, style: Theme.of(context).textTheme.titleLarge?.copyWith(color: couleur, fontWeight: FontWeight.w600)),
-            Text(libelle, style: TextStyle(color: Theme.of(context).colorScheme.outline)),
-          ]),
+  Widget build(BuildContext context) => Column(children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(valeur, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: couleur)),
         ),
-      );
+        const SizedBox(height: 2),
+        Text(libelle, textAlign: TextAlign.center, style: TextStyle(fontSize: 11, height: 1.25, color: context.tons.texteDiscret)),
+      ]);
 }
 
-/// Répartition en barres horizontales.
+/// Répartition en barres horizontales (libellé et valeur au-dessus de chaque barre).
 class _Barres extends StatelessWidget {
-  const _Barres(this.parts, {required this.format, this.vide, this.avecUnite = false});
+  const _Barres(this.parts, {required this.format, this.vide, this.avecUnite = false, this.titre});
   final List<Part> parts;
   final String Function(double) format;
   final String? vide;
   final bool avecUnite;
+  final String? titre;
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tons;
     if (parts.isEmpty) {
       return vide == null
           ? const SizedBox.shrink()
-          : Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
-              child: Text(vide!, style: TextStyle(color: Theme.of(context).colorScheme.outline)));
+          : Padding(padding: const EdgeInsets.fromLTRB(2, 4, 2, 4), child: Text(vide!, style: TextStyle(color: t.texteDiscret)));
     }
     final maxi = parts.map((p) => p.valeur).reduce((a, b) => a > b ? a : b);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
-      child: Column(children: [
-        for (final p in parts)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 3),
-            child: Row(children: [
-              SizedBox(width: 170, child: Text(p.libelle, overflow: TextOverflow.ellipsis)),
-              Expanded(
-                child: ClipRRect(
+      padding: const EdgeInsets.only(top: 10),
+      child: CarteVerre(
+        rayon: 18,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (titre != null) ...[Text(titre!, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)), const SizedBox(height: 8)],
+          for (final p in parts)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  Expanded(child: Text(p.libelle, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: t.texteDoux))),
+                  const SizedBox(width: 10),
+                  Text('${format(p.valeur)}${avecUnite && p.unite != null ? ' ${p.unite}' : ''}',
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                ]),
+                const SizedBox(height: 5),
+                ClipRRect(
                   borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(value: maxi <= 0 ? 0 : p.valeur / maxi, minHeight: 10),
+                  child: LinearProgressIndicator(
+                    value: maxi <= 0 ? 0 : p.valeur / maxi,
+                    minHeight: 7,
+                    color: t.accent,
+                    backgroundColor: t.pale,
+                  ),
                 ),
-              ),
-              SizedBox(
-                width: 130,
-                child: Text('${format(p.valeur)}${avecUnite && p.unite != null ? ' ${p.unite}' : ''}', textAlign: TextAlign.right),
-              ),
-            ]),
-          ),
-      ]),
+              ]),
+            ),
+        ]),
+      ),
     );
   }
 }
@@ -251,25 +310,26 @@ class _ParMois extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final maxi = mois.fold<double>(1, (m, x) => [m, x.ventes, x.depenses].reduce((a, b) => a > b ? a : b));
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+    return CarteVerre(
+      rayon: 18,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Mois par mois (ventes / charges)'),
+        const Text('Mois par mois (ventes / charges)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
         const SizedBox(height: 6),
         for (final m in mois)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Row(children: [
-              SizedBox(width: 120, child: Text(moisTexte(m.mois))),
+              Expanded(flex: 3, child: Text(moisTexte(m.mois), overflow: TextOverflow.ellipsis)),
               Expanded(
+                flex: 4,
                 child: Column(children: [
                   LinearProgressIndicator(value: m.ventes / maxi, minHeight: 8, color: couleurSucces),
                   const SizedBox(height: 2),
                   LinearProgressIndicator(value: m.depenses / maxi, minHeight: 8, color: couleurAttention),
                 ]),
               ),
-              SizedBox(
-                width: 150,
+              Expanded(
+                flex: 3,
                 child: Text('${montantTexte(m.ventes)}\n${montantTexte(m.depenses)}', textAlign: TextAlign.right, style: const TextStyle(fontSize: 12)),
               ),
             ]),

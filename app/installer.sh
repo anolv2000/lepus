@@ -9,8 +9,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-echo "1/4 Fichiers iOS et Web…"
-flutter create --org bj.lepus --project-name lepus --platforms ios,web --no-pub . > /dev/null
+echo "1/4 Fichiers iOS, Web et Android…"
+flutter create --org bj.lepus --project-name lepus --platforms ios,web,android --no-pub . > /dev/null
 
 echo "2/4 Bibliothèques…"
 flutter pub add flutter_riverpod go_router supabase_flutter intl uuid url_launcher fl_chart

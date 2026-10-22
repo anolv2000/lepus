@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../app/session.dart';
 import '../app/theme.dart';
 import '../data/depots.dart';
+import '../data/elevage.dart';
 import '../data/modeles.dart';
 import '../data/regroupement.dart';
 import '../data/reproduction.dart';
@@ -28,6 +29,7 @@ class AccueilPage extends ConsumerStatefulWidget {
 
 class _AccueilPageState extends ConsumerState<AccueilPage> {
   final _cleTaches = GlobalKey();
+  String _recherche = '';
 
   void _voirToutesLesTaches() {
     final c = _cleTaches.currentContext;
@@ -121,6 +123,21 @@ class _AccueilPageState extends ConsumerState<AccueilPage> {
       child: ListView(
         padding: EdgeInsets.fromLTRB(marge, 0, marge, 28),
         children: [
+          // Recherche rapide : un lapin, une portée, un lot
+          ChampRecherche(
+            indication: 'Rechercher un lapin, une portée, un lot…',
+            onChanged: (v) => setState(() => _recherche = v.trim().toLowerCase()),
+          ),
+          const SizedBox(height: 14),
+          if (_recherche.isNotEmpty) ...[
+            _ResultatsRecherche(
+              recherche: _recherche,
+              animaux: animaux ?? const [],
+              portees: portees ?? const [],
+              lots: ref.watch(lotsProvider(ferme.id)).maybeWhen(data: (l) => l, orElse: () => const <LotVue>[]),
+            ),
+            const SizedBox(height: 18),
+          ],
           if (large)
             Row(children: [
               Expanded(flex: 14, child: vedette),
@@ -204,6 +221,55 @@ class _AccueilPageState extends ConsumerState<AccueilPage> {
         ],
       ),
     );
+  }
+}
+
+/// Résultats de la recherche rapide de l'accueil.
+class _ResultatsRecherche extends StatelessWidget {
+  const _ResultatsRecherche({required this.recherche, required this.animaux, required this.portees, required this.lots});
+
+  final String recherche;
+  final List<Animal> animaux;
+  final List<PorteeVue> portees;
+  final List<LotVue> lots;
+
+  @override
+  Widget build(BuildContext context) {
+    bool contient(String? t) => t != null && t.toLowerCase().contains(recherche);
+    final codesMeres = {for (final a in animaux) a.id: a.code};
+    final lapins = animaux.where((a) => contient(a.code) || contient(a.couleurNom) || contient(a.raceNom)).take(8).toList();
+    final p = portees.where((x) => contient(x.code) || contient(codesMeres[x.mereId])).take(6).toList();
+    final l = lots.where((x) => contient(x.code) || contient('lot ${x.code}')).take(6).toList();
+    final lignes = <Widget>[
+      for (final a in lapins)
+        LigneV2(
+          icone: a.estFemelle ? Icons.female : Icons.male,
+          couleur: a.couleur ?? couleurV2(context, TonV2.vert),
+          titre: a.code,
+          sousTitre: ['Reproducteur', a.couleurNom, a.raceNom].whereType<String>().join(' · '),
+          onTap: () => context.go('/reproducteurs/${a.id}'),
+        ),
+      for (final x in p)
+        LigneV2(
+          icone: Icons.child_friendly_outlined,
+          couleur: couleurV2(context, TonV2.bleu),
+          titre: x.code,
+          sousTitre: 'Portée · mère ${codesMeres[x.mereId] ?? '?'} · ${x.effectif} lapereau${x.effectif > 1 ? 'x' : ''}',
+          onTap: () => context.go('/portees'),
+        ),
+      for (final x in l)
+        LigneV2(
+          texteBulle: '${x.effectif}',
+          couleur: couleurV2(context, TonV2.terre),
+          titre: 'Lot ${x.code}',
+          sousTitre: 'Engraissement · ${x.effectif} lapin${x.effectif > 1 ? 's' : ''}${x.actif ? '' : ' · clôturé'}',
+          onTap: () => context.go('/lots'),
+        ),
+    ];
+    if (lignes.isEmpty) {
+      return CarteVerre(child: Text('Aucun lapin, portée ni lot ne correspond à « $recherche ».', style: TextStyle(color: context.tons.texteDoux)));
+    }
+    return GrilleAdaptative(children: lignes);
   }
 }
 

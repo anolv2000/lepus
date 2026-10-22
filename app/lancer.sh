@@ -4,6 +4,8 @@
 # Usage : ./app/lancer.sh web     (Chrome)
 #         ./app/lancer.sh ios     (simulateur d'iPhone)
 #         ./app/lancer.sh iphone  (vrai iPhone branché au Mac, même Wi-Fi)
+#         ./app/lancer.sh android   (émulateur Android ; préparer d'abord avec ./app/android.sh)
+#         ./app/lancer.sh telephone (vrai téléphone Android en USB, même Wi-Fi)
 # Prérequis : supabase start (Docker ouvert).
 # =====================================================================
 set -euo pipefail
@@ -17,8 +19,12 @@ url=$(valeur API_URL)
 cle=$(valeur PUBLISHABLE_KEY)
 [ -z "$cle" ] && cle=$(valeur ANON_KEY)
 if [ -z "$url" ] || [ -z "$cle" ]; then echo "Adresse ou clé introuvable dans « supabase status »."; exit 1; fi
-# Vrai iPhone : 127.0.0.1 serait le téléphone lui-même → adresse Wi-Fi du Mac
-if [ "$cible" = "iphone" ]; then
+# Émulateur Android : le Mac s'appelle 10.0.2.2 vu de l'émulateur
+if [ "$cible" = "android" ]; then
+  url=$(printf '%s' "$url" | sed -E "s#//(127\.0\.0\.1|localhost)#//10.0.2.2#")
+fi
+# Vrai téléphone : 127.0.0.1 serait le téléphone lui-même → adresse Wi-Fi du Mac
+if [ "$cible" = "iphone" ] || [ "$cible" = "telephone" ]; then
   ip=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || true)
   if [ -z "$ip" ]; then echo "Adresse Wi-Fi du Mac introuvable : le Mac est-il connecté au Wi-Fi ?"; exit 1; fi
   url=$(printf '%s' "$url" | sed -E "s#//(127\.0\.0\.1|localhost)#//$ip#")
@@ -66,6 +72,32 @@ for d in json.load(sys.stdin):
       echo "et activez Réglages > Confidentialité et sécurité > Mode développeur."; exit 1
     fi
     flutter run -d "$id" --dart-define-from-file=config/local.json ;;
+  android|telephone)
+    [ -d android ] || { echo "Android n'est pas encore préparé : lancez d'abord ./app/android.sh"; exit 1; }
+    trouver() { flutter devices --machine 2>/dev/null | python3 -c 'import json,sys
+emu = sys.argv[1] == "android"
+for d in json.load(sys.stdin):
+    if d.get("targetPlatform","").startswith("android") and bool(d.get("emulator")) == emu:
+        print(d["id"]); break' "$cible" || true; }
+    id=$(trouver)
+    if [ -z "$id" ] && [ "$cible" = "android" ]; then
+      # Aucun émulateur allumé : on démarre le premier émulateur créé dans Android Studio
+      emu=$(flutter emulators 2>/dev/null | awk -F' • ' '/ • .* • .* • android/ {print $1; exit}' | xargs || true)
+      [ -z "$emu" ] && { echo "Aucun émulateur : Android Studio > Device Manager > Create Device (un Pixel), puis relancez."; exit 1; }
+      echo "Démarrage de l'émulateur $emu…"
+      flutter emulators --launch "$emu"
+      for i in $(seq 1 45); do id=$(trouver); [ -n "$id" ] && break; sleep 4; done
+    fi
+    if [ -z "$id" ]; then
+      if [ "$cible" = "telephone" ]; then
+        echo "Aucun téléphone Android détecté : branchez-le en USB, activez les Options pour les développeurs"
+        echo "(Paramètres > À propos > appuyez 7 fois sur « Numéro de build »), puis « Débogage USB », et acceptez sur le téléphone."
+      else
+        echo "L'émulateur ne répond pas : ouvrez-le depuis Android Studio > Device Manager, puis relancez."
+      fi
+      exit 1
+    fi
+    flutter run -d "$id" --dart-define-from-file=config/local.json ;;
   *)
-    echo "Usage : ./app/lancer.sh web | ios | iphone"; exit 1 ;;
+    echo "Usage : ./app/lancer.sh web | ios | iphone | android | telephone"; exit 1 ;;
 esac
