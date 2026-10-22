@@ -1,0 +1,41 @@
+(App Simulator introuvable : l'iPhone tourne quand même en arrière-plan)
+Resolving dependencies...
+Downloading packages...
+  cupertino_icons 1.0.9 (2.0.0 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  meta 1.18.3 (1.19.0 available)
+  shared_preferences_foundation 2.5.7 (2.6.0 available)
+  test_api 0.7.12 (0.7.15 available)
+  vector_math 2.4.0 (2.4.3 available)
+Got dependencies!
+6 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Launching lib/main.dart on iPhone 18 Pro in debug mode...
+Running Xcode build...                                          
+Xcode build done.                                            9.1s
+[IMPORTANT:flutter/shell/platform/darwin/graphics/FlutterDarwinContextMetalImpeller.mm(45)] Using the Impeller rendering backend (Metal).
+Syncing files to device iPhone 18 Pro...                        
+flutter: supabase.supabase_flutter: INFO: ***** Supabase init completed *****
+Syncing files to device iPhone 18 Pro...                           290ms
+
+Flutter run key commands.
+r Hot reload. 🔥🔥🔥
+R Hot restart.
+h List all available interactive commands.
+d Detach (terminate "flutter run" but leave application running).
+c Clear the screen
+q Quit (terminate the application on the device).
+
+A Dart VM Service on iPhone 18 Pro is available at: http://127.0.0.1:53435/gAzPEmR7FSk=/
+The Flutter DevTools debugger and profiler on iPhone 18 Pro is available at: http://127.0.0.1:53435/gAzPEmR7FSk=/devtools/?uri=ws://127.0.0.1:53435/gAzPEmR7FSk=/ws
+-[WFIsolatedShortcutRunner init] Taking sandbox extensions for execution
+-[WFIsolatedShortcutRunner init]_block_invoke Sandbox extensions acquired
+Indexing for request: <WFToolKitIndexingRequest: 0x1058540c0>, changeset: .partial(updatedCount: 1 removedCount: 0 updated: ["bj.lepus.lepus"], removed: [], provenance: [VoiceShortcutClient.ToolKitIndexingReason.Changeset.Provenance.launchServicesSnapshot(<LaunchServicesSnapshot uuid=A023FDA1-7F68-4436-A65E-E3860385563F, v=768)> ["com.apple.AccessorySetupUI", "com.apple.SupportFlow", "com.apple.ServicesPaymentAngel", "com.apple.PASViewService", "com.apple.PosterBoard", "com.apple.siri.SiriPhoneAppIntentsExtension", "com.apple.Posters.WeatherPosterApp", "com.apple.CarPlayWallpaper", "com.apple.CarPlayApp", "com.apple.siri.parsec.HashtagImagesApp", "com.apple.gms.GenerativePartnerPrototypeExtension", "com.apple.LocalAuthenticationUIService", "com.apple.SpotlightSettings.SpotlightSettingsIntentsExtension", "com.apple.chrono.WidgetRenderer-CarPlay", "com.apple.AppProtectionUIHost", "com.apple.Posters.ImagePlaygroundPosterApp", "com.apple.ShazamEventsApp", "com.apple.TVSetupUIService", "com.apple.family", "com.apple.contacts.Contact<…>, priority: <decode: missing data>
+Type indexing (params + content items) took 0.003693s
+Action indexing took 0.000038s
+Indexed: 0
+Errored: 0
+Skipped: [:]
+Bundle cache: 0 hits, 0 misses
+Finished in 0.700959s
+-[WFIsolatedShortcutRunner unaliveProcess] Releasing sandbox extensions

@@ -14,6 +14,7 @@ import '../widgets/etats.dart';
 import '../widgets/formulaires_finances.dart';
 import '../widgets/formulaires_reproduction.dart';
 import '../widgets/defilant.dart';
+import '../widgets/lepus_ui.dart';
 
 List<T> _donnees<T>(AsyncValue<List<T>> v) => v.maybeWhen(data: (l) => l, orElse: () => <T>[]);
 
@@ -47,16 +48,15 @@ class _ChoixMois extends StatelessWidget {
 
 /// Chiffre clé (montant + libellé).
 class _Chiffre extends StatelessWidget {
-  const _Chiffre(this.valeur, this.libelle, {this.couleur});
+  const _Chiffre(this.valeur, this.libelle);
   final String valeur;
   final String libelle;
-  final Color? couleur;
 
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Text(valeur, style: Theme.of(context).textTheme.titleLarge?.copyWith(color: couleur, fontWeight: FontWeight.w600)),
+          Text(valeur, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
           Text(libelle, style: TextStyle(color: Theme.of(context).colorScheme.outline)),
         ]),
       );
@@ -97,11 +97,23 @@ class _VentesPageState extends ConsumerState<VentesPage> {
         return RefreshIndicator(
           onRefresh: () => rafraichirFinances(ref, ferme.id),
           child: ListView(
-            padding: const EdgeInsets.only(bottom: 24),
+            padding: EdgeInsets.fromLTRB(margeContenu(context), 0, margeContenu(context), 28),
             children: [
+              BandeauRubrique(
+                image: 'assets/images/menu.jpg',
+                alignementPhoto: const Alignment(0.1, -0.2),
+                surtitre: 'Ventes · ${moisTexte(_mois).toLowerCase()}',
+                titre: montantTexte(r.vendu),
+                ligne: '${r.lapins} lapin${r.lapins > 1 ? 's' : ''} vendu${r.lapins > 1 ? 's' : ''} · ${montantTexte(r.encaisse)} encaissés',
+                chiffres: [
+                  ('${duMois.length}', 'ventes du mois'),
+                  (montantTexte(r.aEncaisser), 'reste à encaisser'),
+                  ('${aEncaisser.length}', 'ventes impayées'),
+                ],
+              ),
               if (peutVendre(ferme.role))
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  padding: const EdgeInsets.only(top: 14),
                   child: Wrap(spacing: 8, runSpacing: 8, children: [
                     FilledButton.icon(onPressed: () => ouvrirVente(context), icon: const Icon(Icons.point_of_sale), label: const Text('Nouvelle vente')),
                     OutlinedButton.icon(
@@ -110,17 +122,8 @@ class _VentesPageState extends ConsumerState<VentesPage> {
                 ),
               const SizedBox(height: 8),
               _ChoixMois(mois: _mois, onChange: (m) => setState(() => _mois = m)),
-              Card(
-                margin: const EdgeInsets.symmetric(horizontal: 12),
-                child: Wrap(children: [
-                  _Chiffre(montantTexte(r.vendu), 'vendu (${r.lapins} lapin${r.lapins > 1 ? 's' : ''})'),
-                  _Chiffre(montantTexte(r.encaisse), 'encaissé dans le mois'),
-                  _Chiffre(montantTexte(r.aEncaisser), 'reste à encaisser (toutes ventes)',
-                      couleur: r.aEncaisser > 0 ? couleurAttention : null),
-                ]),
-              ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                padding: const EdgeInsets.fromLTRB(0, 14, 0, 10),
                 child: Defilant(child: SegmentedButton<String>(
                   segments: [
                     ButtonSegment(value: 'mois', label: Text('Ventes du mois (${duMois.length})')),
@@ -135,7 +138,7 @@ class _VentesPageState extends ConsumerState<VentesPage> {
                 if (autres.isEmpty) const EtatVide(icone: Icons.savings_outlined, message: 'Aucune autre recette.'),
                 for (final e in autres)
                   Card(
-                    margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    margin: const EdgeInsets.symmetric(vertical: 4),
                     child: ListTile(
                       leading: const Icon(Icons.savings_outlined),
                       title: Text('${categories[e.categorie] ?? e.categorie} · ${montantTexte(e.montant)}'),
@@ -166,7 +169,7 @@ class _CarteVente extends StatelessWidget {
     final v = vente;
     final couleur = v.annulee ? Theme.of(context).colorScheme.outline : v.aEncaisser ? couleurAttention : null;
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      margin: const EdgeInsets.symmetric(vertical: 4),
       child: ListTile(
         leading: CircleAvatar(child: Icon(v.annulee ? Icons.block : Icons.receipt_long, size: 20)),
         title: Text('${v.code} · ${v.clientNom ?? 'Client de passage'}',
@@ -333,11 +336,25 @@ class _DepensesPageState extends ConsumerState<DepensesPage> {
         return RefreshIndicator(
           onRefresh: () => rafraichirFinances(ref, ferme.id),
           child: ListView(
-            padding: const EdgeInsets.only(bottom: 24),
+            padding: EdgeInsets.fromLTRB(margeContenu(context), 0, margeContenu(context), 28),
             children: [
+              BandeauRubrique(
+                image: 'assets/images/fond.jpg',
+                alignementPhoto: const Alignment(0.3, -0.3),
+                surtitre: 'Dépensé · ${moisTexte(_mois).toLowerCase()}',
+                titre: montantTexte(total),
+                ligne: aPayer.isEmpty
+                    ? 'Aucune dépense à payer'
+                    : '${aPayer.length} dépense${aPayer.length > 1 ? 's' : ''} à payer',
+                chiffres: [
+                  ('${duMois.length}', 'dépenses du mois'),
+                  ('${parCategorie.length}', 'catégories'),
+                  ('${aPayer.length}', 'à payer'),
+                ],
+              ),
               if (peutVendre(ferme.role))
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  padding: const EdgeInsets.only(top: 14),
                   child: Wrap(children: [
                     FilledButton.icon(onPressed: () => ouvrirDepense(context), icon: const Icon(Icons.add), label: const Text('Nouvelle dépense')),
                   ]),
@@ -345,7 +362,7 @@ class _DepensesPageState extends ConsumerState<DepensesPage> {
               const SizedBox(height: 8),
               _ChoixMois(mois: _mois, onChange: (m) => setState(() => _mois = m)),
               Card(
-                margin: const EdgeInsets.symmetric(horizontal: 12),
+                margin: EdgeInsets.zero,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(4, 4, 16, 12),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -354,14 +371,16 @@ class _DepensesPageState extends ConsumerState<DepensesPage> {
                       Padding(
                         padding: const EdgeInsets.fromLTRB(12, 6, 0, 0),
                         child: Row(children: [
-                          SizedBox(width: 150, child: Text(categories[e.key] ?? e.key, overflow: TextOverflow.ellipsis)),
+                          // Largeurs proportionnelles : lisible sur téléphone comme sur PC
+                          Expanded(flex: 3, child: Text(categories[e.key] ?? e.key, overflow: TextOverflow.ellipsis)),
                           Expanded(
+                            flex: 4,
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(4),
                               child: LinearProgressIndicator(value: e.value / maxi, minHeight: 10),
                             ),
                           ),
-                          SizedBox(width: 120, child: Text(montantTexte(e.value), textAlign: TextAlign.right)),
+                          Expanded(flex: 3, child: Text(montantTexte(e.value), textAlign: TextAlign.right, overflow: TextOverflow.ellipsis)),
                         ]),
                       ),
                   ]),
@@ -401,7 +420,7 @@ class _CarteDepense extends StatelessWidget {
     final d = depense;
     final description = d.lignes.map((l) => l.description).join(', ');
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      margin: const EdgeInsets.symmetric(vertical: 4),
       child: ListTile(
         leading: CircleAvatar(child: Icon(d.lignes.any((l) => l.salaire) ? Icons.payments : Icons.receipt_long, size: 20)),
         title: Text('${montantTexte(d.total)} · ${d.fournisseur ?? categories[d.lignes.first.categorie] ?? ''}'),

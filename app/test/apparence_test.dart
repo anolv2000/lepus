@@ -23,8 +23,18 @@ void main() {
     expect(sombre.scaffoldBackgroundColor, const Color(0xFF0F0E0C));
     expect(sombre.colorScheme.primary, orLepus);
     expect(sombre.extension<TonsLepus>()?.accent, orLepus);
-    expect(clair.extension<TonsLepus>()?.fond, const Color(0xFFF7F3EC));
+    expect(clair.extension<TonsLepus>()?.fond, const Color(0xFFF5EFE6));
+    expect(clair.colorScheme.primary, vertLepus2);
     expect(sombre.textTheme.bodyMedium?.fontFamily, policeLepus);
+  });
+
+  test('formats d\'écran des maquettes v2', () {
+    expect(formatDe(390), FormatEcran.telephone);
+    expect(formatDe(820), FormatEcran.tablette);
+    expect(formatDe(1180), FormatEcran.tablette);
+    expect(formatDe(1280), FormatEcran.laptop);
+    expect(formatDe(1440), FormatEcran.laptop);
+    expect(formatDe(1920), FormatEcran.desktop);
   });
 
   test('barre du bas : 5 entrées, les autres rubriques allument « Menu »', () {

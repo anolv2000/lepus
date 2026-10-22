@@ -38,32 +38,28 @@ class MenuPage extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
       children: [
-        CarteVerre(
-          padding: const EdgeInsets.all(12),
-          rayon: 26,
+        // Carte vedette de la ferme (maquette « v2 — Menu »)
+        CarteVedette(
+          image: 'assets/images/tablette.jpg',
+          hauteur: 110,
+          largeurPhoto: 0.5,
+          alignementPhoto: const Alignment(0, -0.2),
           child: Row(children: [
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(18),
-                color: t.accentFond.withValues(alpha: 0.5),
-                border: Border.all(color: t.accentBordure),
-              ),
-              child: Icon(Icons.agriculture_outlined, color: t.accent, size: 30),
-            ),
-            const SizedBox(width: 14),
             Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(ferme.nom, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500, height: 1.25)),
-                const SizedBox(height: 3),
-                Text(ferme.libelleRole, style: TextStyle(fontSize: 13, color: t.accent)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                Text(ferme.nom,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, height: 1.2, color: Colors.white)),
+                const SizedBox(height: 4),
+                Text(ferme.libelleRole, style: const TextStyle(fontSize: 13, color: Color(0xFFE2C98E))),
               ]),
             ),
             IconButton(
               tooltip: 'Changer de ferme',
               onPressed: changerDeFerme,
-              icon: Icon(Icons.unfold_more, color: t.texteDoux),
+              style: IconButton.styleFrom(backgroundColor: const Color(0x33FFFFFF)),
+              icon: const Icon(Icons.unfold_more, color: Colors.white),
             ),
           ]),
         ),
@@ -76,9 +72,9 @@ class MenuPage extends ConsumerWidget {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               padding: EdgeInsets.zero,
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              childAspectRatio: ((contraintes.maxWidth - 10 * (colonnes - 1)) / colonnes) / 84,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: ((contraintes.maxWidth - 8 * (colonnes - 1)) / colonnes) / 82,
               children: [
                 for (final r in entree.value)
                   TuileMenu(

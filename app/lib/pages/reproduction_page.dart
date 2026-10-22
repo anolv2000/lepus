@@ -7,6 +7,7 @@ import '../app/theme.dart';
 import '../data/reproduction.dart';
 import '../widgets/etats.dart';
 import '../widgets/formulaires_reproduction.dart';
+import '../widgets/lepus_ui.dart';
 
 /// Reproduction : saillies à palper, femelles gestantes, saillies à vérifier, mises bas récentes.
 class ReproductionPage extends ConsumerWidget {
@@ -66,7 +67,7 @@ class _Contenu extends StatelessWidget {
     Widget section(String titre, Color couleur, List<SaillieVue> liste, String vide, Widget Function(SaillieVue) ligne) =>
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
+            padding: const EdgeInsets.fromLTRB(2, 20, 2, 6),
             child: Text('$titre (${liste.length})',
                 style: Theme.of(context).textTheme.titleSmall?.copyWith(color: couleur, fontWeight: FontWeight.bold)),
           ),
@@ -74,7 +75,7 @@ class _Contenu extends StatelessWidget {
         ]);
 
     return ListView(
-      padding: const EdgeInsets.only(bottom: 96),
+      padding: EdgeInsets.fromLTRB(margeContenu(context), 0, margeContenu(context), 96),
       children: [
         section('À palper', Theme.of(context).colorScheme.primary, g[SectionReproduction.aPalper]!,
             'Aucune saillie en attente de palpation.', (s) {

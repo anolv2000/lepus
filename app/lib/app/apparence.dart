@@ -35,7 +35,11 @@ class ApparenceNotifier extends Notifier<Apparence> {
     final session = ref.watch(sessionProvider);
     void suivre() {
       if (_enregistrement) return;
-      final a = Apparence.depuis(session.utilisateur?.userMetadata?['apparence']);
+      final valeur = session.utilisateur?.userMetadata?['apparence'];
+      // Pas encore de choix dans le compte (ou déconnexion) : on garde l'apparence en cours,
+      // par exemple celle choisie sur l'écran de connexion.
+      if (valeur == null) return;
+      final a = Apparence.depuis(valeur);
       if (a != state) state = a;
     }
 

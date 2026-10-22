@@ -1,5 +1,6 @@
-// LEPUS — Briques visuelles communes (d'après les maquettes « Lepus — Application mobile ») :
-// logo, cartes verre, boutons ronds, photo d'en-tête, barre de navigation flottante, tuiles.
+// LEPUS — Briques visuelles communes, d'après les maquettes du canevas :
+// sombre = noir et or ; clair = Lepus v2 (crème et vert), en 4 formats
+// (téléphone, tablette, laptop, desktop).
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -7,31 +8,70 @@ import 'package:flutter/material.dart';
 import '../app/theme.dart';
 
 // ---------------------------------------------------------------------
-// Logo « LepuS » : S doré lumineux, souligné d'une virgule
+// Formats d'écran
+// ---------------------------------------------------------------------
+
+/// Les 4 formats des maquettes v2.
+enum FormatEcran { telephone, tablette, laptop, desktop }
+
+/// Format selon la largeur (maquettes : 390, 1180, 1440, 1920) :
+/// < 700 téléphone, < 1280 tablette, < 1700 laptop, sinon desktop.
+FormatEcran formatDe(double largeur) => largeur < 700
+    ? FormatEcran.telephone
+    : largeur < 1280
+        ? FormatEcran.tablette
+        : largeur < 1700
+            ? FormatEcran.laptop
+            : FormatEcran.desktop;
+
+extension FormatDuContexte on BuildContext {
+  FormatEcran get format => formatDe(MediaQuery.sizeOf(this).width);
+  bool get estSombre => Theme.of(this).brightness == Brightness.dark;
+}
+
+/// Ombres douces des cartes v2 (rien en sombre).
+List<BoxShadow>? ombreCarte(BuildContext context, {double flou = 26, double y = 10}) =>
+    context.estSombre ? null : [BoxShadow(color: context.tons.ombre, blurRadius: flou, offset: Offset(0, y))];
+
+/// Halo lumineux des éléments choisis (vert en clair, or en sombre).
+List<BoxShadow> halo(BuildContext context, {Color? couleur}) {
+  final c = couleur ?? (context.estSombre ? orLepus : vertLepus2);
+  return [
+    BoxShadow(color: c.withValues(alpha: context.estSombre ? 0.3 : 0.35), blurRadius: 12),
+    BoxShadow(color: c.withValues(alpha: context.estSombre ? 0.15 : 0.2), blurRadius: 28),
+  ];
+}
+
+// ---------------------------------------------------------------------
+// Logo « LepuS »
 // ---------------------------------------------------------------------
 
 class LogoLepus extends StatelessWidget {
-  const LogoLepus({super.key, this.taille = 31});
+  const LogoLepus({super.key, this.taille = 31, this.surVert = false});
 
   final double taille;
+
+  /// Posé sur un aplat vert (bandeau laptop, accueil) : lettres crème, S doré clair.
+  final bool surVert;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tons;
-    final sombre = Theme.of(context).brightness == Brightness.dark;
+    final sombre = context.estSombre;
     final style = TextStyle(
       fontFamily: policeLepus,
       fontSize: taille,
-      fontWeight: FontWeight.w500,
-      letterSpacing: -taille * 0.016,
+      fontWeight: sombre ? FontWeight.w500 : FontWeight.w600,
+      letterSpacing: -taille * 0.02,
       height: 1.1,
-      color: Theme.of(context).colorScheme.onSurface,
+      color: surVert ? const Color(0xFFF5EFE6) : Theme.of(context).colorScheme.onSurface,
     );
+    final couleurS = surVert ? const Color(0xFFE2C98E) : t.logoS;
     return Semantics(
       label: 'LEPUS',
       excludeSemantics: true,
       child: Padding(
-        padding: EdgeInsets.only(right: taille * 0.42),
+        padding: EdgeInsets.only(right: sombre ? taille * 0.42 : 0),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -41,14 +81,15 @@ class LogoLepus extends StatelessWidget {
             Stack(clipBehavior: Clip.none, children: [
               Text('S',
                   style: style.copyWith(
-                    color: t.accent,
+                    color: couleurS,
                     shadows: sombre ? [Shadow(color: orLepus.withValues(alpha: 0.6), blurRadius: taille * 0.45)] : null,
                   )),
-              Positioned(
-                right: -taille * 0.39,
-                bottom: -taille * 0.02,
-                child: CustomPaint(size: Size(taille * 0.58, taille * 0.39), painter: _Virgule(t.accent)),
-              ),
+              if (sombre)
+                Positioned(
+                  right: -taille * 0.39,
+                  bottom: -taille * 0.02,
+                  child: CustomPaint(size: Size(taille * 0.58, taille * 0.39), painter: _Virgule(couleurS)),
+                ),
             ]),
           ],
         ),
@@ -86,16 +127,18 @@ class _Virgule extends CustomPainter {
 // Cartes et boutons
 // ---------------------------------------------------------------------
 
-/// Carte translucide aux grands arrondis. [surbrillance] : bordure dorée lumineuse.
+/// Carte : blanche et ombrée en clair (v2), translucide en sombre.
+/// [surbrillance] : élément mis en avant (vert lumineux en clair, or en sombre).
 class CarteVerre extends StatelessWidget {
   const CarteVerre({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(16),
-    this.rayon = 24,
+    this.rayon = 22,
     this.surbrillance = false,
     this.onTap,
     this.marge,
+    this.couleur,
   });
 
   final Widget child;
@@ -105,27 +148,37 @@ class CarteVerre extends StatelessWidget {
   final VoidCallback? onTap;
   final EdgeInsetsGeometry? marge;
 
+  /// Teinte de mise en avant (ex. terre cuite pour un sevrage) ; vert ou or par défaut.
+  final Color? couleur;
+
   @override
   Widget build(BuildContext context) {
     final t = context.tons;
-    final sombre = Theme.of(context).brightness == Brightness.dark;
+    final sombre = context.estSombre;
     final forme = BorderRadius.circular(rayon);
     Widget contenu = Padding(padding: padding, child: child);
     if (onTap != null) contenu = InkWell(borderRadius: forme, onTap: onTap, child: contenu);
+    final Color fond;
+    final Border? bord;
+    final List<BoxShadow>? ombres;
+    if (surbrillance) {
+      fond = couleur != null ? couleur!.withValues(alpha: 0.22) : t.accentFond;
+      bord = Border.all(color: sombre ? (couleur ?? t.accent) : const Color(0xF2FFFFFF), width: sombre ? 1.5 : 1);
+      ombres = halo(context, couleur: couleur);
+    } else {
+      fond = t.verre;
+      bord = sombre ? Border.all(color: t.bordure) : null;
+      ombres = ombreCarte(context);
+    }
     return Container(
       margin: marge,
-      decoration: BoxDecoration(
-        color: surbrillance ? t.accentFond : t.verre,
-        borderRadius: forme,
-        border: Border.all(color: surbrillance ? t.accent : t.bordure, width: surbrillance ? 1.5 : 1),
-        boxShadow: surbrillance && sombre ? [BoxShadow(color: orLepus.withValues(alpha: 0.3), blurRadius: 22)] : null,
-      ),
+      decoration: BoxDecoration(color: fond, borderRadius: forme, border: bord, boxShadow: ombres),
       child: Material(type: MaterialType.transparency, child: contenu),
     );
   }
 }
 
-/// Bouton rond de 44 px (cible confortable au doigt), avec pastille de nombre facultative.
+/// Bouton rond de 44 px, avec pastille de nombre facultative.
 class BoutonRond extends StatelessWidget {
   const BoutonRond({
     super.key,
@@ -147,26 +200,35 @@ class BoutonRond extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tons;
-    final couleur = accent ? t.surAccent : Theme.of(context).colorScheme.onSurface;
+    final sombre = context.estSombre;
+    final couleur = accent ? t.surAccent : (sombre ? Theme.of(context).colorScheme.onSurface : vertLepus2);
     return Tooltip(
       message: tooltip,
-      child: Material(
-        color: accent ? t.accentFond : t.verre,
-        shape: CircleBorder(side: BorderSide(color: accent ? t.accentBordure : t.bordure)),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: enCours ? null : onPressed,
-          child: SizedBox(
-            width: 44,
-            height: 44,
-            child: Center(
-              child: enCours
-                  ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: couleur))
-                  : Badge(
-                      isLabelVisible: badge > 0,
-                      label: Text(badge > 99 ? '99+' : '$badge'),
-                      child: Icon(icone, size: 21, color: couleur),
-                    ),
+      child: Container(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          boxShadow: accent ? halo(context) : ombreCarte(context, flou: 16, y: 6),
+        ),
+        child: Material(
+          color: accent ? t.accentFond : (sombre ? t.verre : Colors.white),
+          shape: CircleBorder(
+            side: BorderSide(color: accent ? t.accentBordure : (sombre ? t.bordure : Colors.transparent)),
+          ),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: enCours ? null : onPressed,
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: Center(
+                child: enCours
+                    ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: couleur))
+                    : Badge(
+                        isLabelVisible: badge > 0,
+                        label: Text(badge > 99 ? '99+' : '$badge'),
+                        child: Icon(icone, size: 21, color: couleur),
+                      ),
+              ),
             ),
           ),
         ),
@@ -175,7 +237,7 @@ class BoutonRond extends StatelessWidget {
   }
 }
 
-/// Initiales dans un cercle cerclé d'or (profil).
+/// Initiales dans un cercle (profil) : cerclé d'or en sombre, vert lumineux en clair.
 class AvatarInitiales extends StatelessWidget {
   const AvatarInitiales({super.key, required this.texte});
 
@@ -192,16 +254,19 @@ class AvatarInitiales extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tons;
+    final sombre = context.estSombre;
     return Container(
       width: 44,
       height: 44,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: t.verre,
-        border: Border.all(color: t.accentBordure, width: 1.5),
+        color: sombre ? t.verre : t.accentFond,
+        border: Border.all(color: sombre ? t.accentBordure : const Color(0xF2FFFFFF), width: sombre ? 1.5 : 1),
+        boxShadow: sombre ? null : halo(context),
       ),
-      child: Text(initiales(texte), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+      child: Text(initiales(texte),
+          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: sombre ? null : t.surAccent)),
     );
   }
 }
@@ -215,13 +280,13 @@ class PastilleStatut extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
         decoration: BoxDecoration(
           color: couleur.withValues(alpha: 0.14),
-          borderRadius: BorderRadius.circular(15),
-          border: Border.all(color: couleur.withValues(alpha: 0.5)),
+          borderRadius: BorderRadius.circular(14),
+          border: context.estSombre ? Border.all(color: couleur.withValues(alpha: 0.5)) : null,
         ),
-        child: Text(texte, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: couleur)),
+        child: Text(texte, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: couleur)),
       );
 }
 
@@ -239,14 +304,50 @@ class TitreSection extends StatelessWidget {
             style: TextStyle(
               fontSize: 12,
               letterSpacing: 1.6,
-              fontWeight: FontWeight.w500,
-              color: Theme.of(context).colorScheme.onSurface,
+              fontWeight: FontWeight.w600,
+              color: context.estSombre ? Theme.of(context).colorScheme.onSurface : context.tons.texteDiscret,
             )),
       );
 }
 
+/// Titre v2 en deux tons : « À faire » + « aujourd'hui » (en vert ou en or).
+class TitreDeuxTons extends StatelessWidget {
+  const TitreDeuxTons(this.debut, this.fin, {super.key, this.taille = 18});
+
+  final String debut;
+  final String fin;
+  final double taille;
+
+  @override
+  Widget build(BuildContext context) => Text.rich(
+        TextSpan(children: [
+          TextSpan(text: '$debut '),
+          TextSpan(text: fin, style: TextStyle(color: context.tons.accent)),
+        ]),
+        style: TextStyle(fontSize: taille, fontWeight: FontWeight.w600, letterSpacing: -0.3),
+      );
+}
+
+/// Bulle ronde d'icône (vert pâle en clair).
+class BulleIcone extends StatelessWidget {
+  const BulleIcone({super.key, required this.icone, this.taille = 36, this.couleur, this.fond});
+
+  final IconData icone;
+  final double taille;
+  final Color? couleur;
+  final Color? fond;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: taille,
+        height: taille,
+        decoration: BoxDecoration(shape: BoxShape.circle, color: fond ?? context.tons.pale),
+        child: Icon(icone, size: taille * 0.52, color: couleur ?? context.tons.accent),
+      );
+}
+
 // ---------------------------------------------------------------------
-// Photo d'en-tête fondue dans le fond
+// Photo d'en-tête fondue dans le fond (thème sombre)
 // ---------------------------------------------------------------------
 
 class FondPhoto extends StatelessWidget {
@@ -258,23 +359,17 @@ class FondPhoto extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tons;
-    final sombre = Theme.of(context).brightness == Brightness.dark;
-    final f = t.fond;
-    final voile = sombre
-        ? [f.withValues(alpha: 0.55), f.withValues(alpha: 0.1), f.withValues(alpha: 0.18), f.withValues(alpha: 0.8), f]
-        : [f.withValues(alpha: 0.82), f.withValues(alpha: 0.6), f.withValues(alpha: 0.66), f.withValues(alpha: 0.92), f];
+    final f = context.tons.fond;
+    // Voile vertical (haut lisible, bas fondu) et voile latéral depuis la gauche (titres, cartes).
+    final voile = [f.withValues(alpha: 0.62), f.withValues(alpha: 0.3), f.withValues(alpha: 0.5), f.withValues(alpha: 0.88), f];
+    final lateral = [f.withValues(alpha: 0.78), f.withValues(alpha: 0.45), f.withValues(alpha: 0)];
     return ExcludeSemantics(
       child: SizedBox(
         height: hauteur,
         width: double.infinity,
         child: Stack(fit: StackFit.expand, children: [
-          Image.asset(
-            image,
-            fit: BoxFit.cover,
-            alignment: alignement,
-            errorBuilder: (context, erreur, pile) => const SizedBox.shrink(),
-          ),
+          Image.asset(image, fit: BoxFit.cover, alignment: alignement, errorBuilder: (context, erreur, pile) => const SizedBox.shrink()),
+          DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: lateral, stops: const [0, 0.55, 0.9]))),
           DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
@@ -287,6 +382,72 @@ class FondPhoto extends StatelessWidget {
           ),
         ]),
       ),
+    );
+  }
+}
+
+/// Disque décoratif en haut à droite (v2, thème clair).
+class DisqueDecor extends StatelessWidget {
+  const DisqueDecor({super.key, this.taille = 300});
+  final double taille;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+        child: Container(
+          width: taille,
+          height: taille,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: context.tons.pale),
+        ),
+      );
+}
+
+/// Carte vedette v2 : aplat vert (or foncé en sombre) avec une photo fondue à droite.
+class CarteVedette extends StatelessWidget {
+  const CarteVedette({
+    super.key,
+    required this.image,
+    required this.child,
+    this.hauteur = 172,
+    this.largeurPhoto = 0.58,
+    this.alignementPhoto = const Alignment(0.56, -0.1),
+  });
+
+  final String image;
+  final Widget child;
+  final double hauteur;
+  final double largeurPhoto;
+  final Alignment alignementPhoto;
+
+  @override
+  Widget build(BuildContext context) {
+    final fond = context.tons.heros;
+    return Container(
+      height: hauteur,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: fond,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: context.estSombre ? null : [BoxShadow(color: fond.withValues(alpha: 0.25), blurRadius: 34, offset: const Offset(0, 16))],
+      ),
+      child: Stack(fit: StackFit.expand, children: [
+        Align(
+          alignment: Alignment.centerRight,
+          child: FractionallySizedBox(
+            widthFactor: largeurPhoto,
+            heightFactor: 1,
+            child: ExcludeSemantics(
+              child: Image.asset(image, fit: BoxFit.cover, alignment: alignementPhoto,
+                  errorBuilder: (context, erreur, pile) => const SizedBox.shrink()),
+            ),
+          ),
+        ),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(colors: [fond, fond, fond.withValues(alpha: 0)], stops: const [0, 0.42, 0.75]),
+          ),
+        ),
+        Padding(padding: const EdgeInsets.all(20), child: child),
+      ]),
     );
   }
 }
@@ -326,32 +487,38 @@ class BarreNavigation extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tons;
+    final sombre = context.estSombre;
     final actif = indexBarre(routeActive);
-    final forme = BorderRadius.circular(28);
+    final forme = BorderRadius.circular(sombre ? 28 : 24);
+    final barre = Container(
+      height: sombre ? 70 : 68,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      decoration: BoxDecoration(
+        color: t.barre,
+        borderRadius: forme,
+        border: sombre ? Border.all(color: t.bordure) : null,
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Row(children: [
+          for (var i = 0; i < entreesBarre.length; i++)
+            Expanded(
+              child: _EntreeBarre(entree: entreesBarre[i], actif: i == actif, onTap: () => onChoix(entreesBarre[i].route)),
+            ),
+        ]),
+      ),
+    );
     return Semantics(
       container: true,
       label: 'Navigation principale',
-      child: ClipRRect(
-        borderRadius: forme,
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-          child: Container(
-            height: 70,
-            decoration: BoxDecoration(color: t.barre, borderRadius: forme, border: Border.all(color: t.bordure)),
-            child: Material(
-              type: MaterialType.transparency,
-              child: Row(children: [
-                for (var i = 0; i < entreesBarre.length; i++)
-                  Expanded(
-                    child: _EntreeBarre(
-                      entree: entreesBarre[i],
-                      actif: i == actif,
-                      onTap: () => onChoix(entreesBarre[i].route),
-                    ),
-                  ),
-              ]),
-            ),
-          ),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: forme,
+          boxShadow: sombre ? null : const [BoxShadow(color: Color(0x241E2D26), blurRadius: 34, offset: Offset(0, 14))],
+        ),
+        child: ClipRRect(
+          borderRadius: forme,
+          child: sombre ? BackdropFilter(filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20), child: barre) : barre,
         ),
       ),
     );
@@ -368,24 +535,29 @@ class _EntreeBarre extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tons;
-    final couleur = actif ? t.accent : t.texteDiscret;
+    final sombre = context.estSombre;
+    final couleur = actif ? (sombre ? t.accent : t.surAccent) : t.texteDiscret;
     return Semantics(
       button: true,
       selected: actif,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 2),
         child: InkWell(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(18),
           onTap: onTap,
           child: Container(
-            height: 58,
-            decoration: BoxDecoration(
-              color: actif ? t.accentFond.withValues(alpha: 0.6) : null,
-              borderRadius: BorderRadius.circular(20),
-            ),
+            height: 54,
+            decoration: actif
+                ? BoxDecoration(
+                    color: sombre ? t.accentFond.withValues(alpha: 0.6) : t.accentFond,
+                    borderRadius: BorderRadius.circular(18),
+                    border: sombre ? null : Border.all(color: t.accentBordure),
+                    boxShadow: sombre ? null : halo(context),
+                  )
+                : null,
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(entree.icone, size: 22, color: couleur),
-              const SizedBox(height: 4),
+              Icon(entree.icone, size: 21, color: couleur),
+              const SizedBox(height: 3),
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(entree.libelle,
@@ -401,7 +573,64 @@ class _EntreeBarre extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------
-// Tuile du Menu
+// Onglets des modules (laptop, desktop) et lien de navigation (tablette)
+// ---------------------------------------------------------------------
+
+/// Pilule de module : vert lumineux si active, blanc translucide sinon.
+class PiluleModule extends StatelessWidget {
+  const PiluleModule({super.key, required this.libelle, required this.icone, required this.actif, required this.onTap, this.badge = 0});
+
+  final String libelle;
+  final IconData icone;
+  final bool actif;
+  final VoidCallback onTap;
+  final int badge;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tons;
+    final sombre = context.estSombre;
+    final couleur = actif ? t.surAccent : (sombre ? t.texteDoux : const Color(0xFF3E4A44));
+    final forme = BorderRadius.circular(12);
+    return Semantics(
+      button: true,
+      selected: actif,
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: forme,
+          boxShadow: actif ? halo(context) : null,
+        ),
+        child: Material(
+          color: actif ? t.accentFond : (sombre ? t.verre : const Color(0x8CFFFFFF)),
+          shape: RoundedRectangleBorder(
+            borderRadius: forme,
+            side: BorderSide(color: actif ? t.accentBordure : (sombre ? t.bordure : const Color(0xF2FFFFFF))),
+          ),
+          child: InkWell(
+            borderRadius: forme,
+            onTap: onTap,
+            child: Container(
+              height: 40,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(icone, size: 18, color: actif ? t.surAccent : t.accent),
+                const SizedBox(width: 8),
+                Text(libelle, style: TextStyle(fontSize: 14, color: couleur, fontWeight: actif ? FontWeight.w600 : FontWeight.w400)),
+                if (badge > 0) ...[
+                  const SizedBox(width: 6),
+                  Badge(label: Text(badge > 99 ? '99+' : '$badge')),
+                ],
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------
+// Tuile du Menu (téléphone)
 // ---------------------------------------------------------------------
 
 class TuileMenu extends StatelessWidget {
@@ -423,46 +652,309 @@ class TuileMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tons;
-    final couleur = actif ? t.accent : t.texteDoux;
+    final sombre = context.estSombre;
+    final couleur = actif ? t.accent : (sombre ? t.texteDoux : const Color(0xFF1D2A24));
     final forme = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(20),
-      side: BorderSide(color: actif ? t.accentBordure : t.bordure),
+      borderRadius: BorderRadius.circular(18),
+      side: BorderSide(color: actif ? t.accentBordure : (sombre ? t.bordure : Colors.transparent)),
     );
-    return Material(
-      color: actif ? t.accentFond : t.verre,
-      shape: forme,
-      child: InkWell(
-        customBorder: forme,
-        onTap: onTap,
-        child: Stack(children: [
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Icon(icone, size: 24, color: couleur),
-                const SizedBox(height: 8),
-                Text(libelle,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11, height: 1.2, color: couleur, fontWeight: actif ? FontWeight.w500 : FontWeight.w400)),
-              ]),
-            ),
-          ),
-          if (badge > 0)
-            Positioned(
-              top: 8,
-              right: 8,
-              child: Container(
-                constraints: const BoxConstraints(minWidth: 20),
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                decoration: BoxDecoration(color: orLepus, borderRadius: BorderRadius.circular(9)),
-                child: Text(badge > 99 ? '99+' : '$badge',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFF1A1712))),
+    return Container(
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), boxShadow: ombreCarte(context, flou: 16, y: 6)),
+      child: Material(
+        color: actif ? t.accentFond : t.verre,
+        shape: forme,
+        child: InkWell(
+          customBorder: forme,
+          onTap: onTap,
+          child: Stack(children: [
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  if (sombre) Icon(icone, size: 24, color: couleur) else BulleIcone(icone: icone),
+                  const SizedBox(height: 7),
+                  Text(libelle,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11, height: 1.2, color: couleur, fontWeight: sombre ? FontWeight.w400 : FontWeight.w500)),
+                ]),
               ),
             ),
+            if (badge > 0)
+              Positioned(
+                top: 6,
+                right: 6,
+                child: Container(
+                  constraints: const BoxConstraints(minWidth: 20),
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).badgeTheme.backgroundColor ?? orLepus,
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Text(badge > 99 ? '99+' : '$badge',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        color: Theme.of(context).badgeTheme.textColor ?? const Color(0xFF1A1712),
+                      )),
+                ),
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------
+// Briques des écrans de rubrique (maquettes v2, 4 formats)
+// ---------------------------------------------------------------------
+
+/// Marge horizontale du contenu selon le format (20 téléphone, 34 tablette, 32 laptop et desktop).
+double margeContenu(BuildContext context) => switch (context.format) {
+      FormatEcran.telephone => 20,
+      FormatEcran.tablette => 34,
+      _ => 32,
+    };
+
+/// Bandeau d'une rubrique : carte vedette (photo) et, à partir de la tablette,
+/// une carte de chiffres clés à côté.
+class BandeauRubrique extends StatelessWidget {
+  const BandeauRubrique({
+    super.key,
+    required this.image,
+    required this.surtitre,
+    required this.titre,
+    this.ligne,
+    this.chiffres = const [],
+    this.alignementPhoto = const Alignment(0, -0.3),
+  });
+
+  final String image;
+  final String surtitre;
+  final String titre;
+  final String? ligne;
+
+  /// (valeur, libellé) affichés à côté de la carte sur les grands écrans.
+  final List<(String, String)> chiffres;
+  final Alignment alignementPhoto;
+
+  @override
+  Widget build(BuildContext context) {
+    final large = context.format != FormatEcran.telephone;
+    final t = context.tons;
+    final vedette = CarteVedette(
+      image: image,
+      hauteur: large ? 130 : 132,
+      largeurPhoto: 0.55,
+      alignementPhoto: alignementPhoto,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+        Text(surtitre, style: const TextStyle(fontSize: 13, color: Color(0xFFCFE3D7))),
+        const SizedBox(height: 4),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(titre, maxLines: 1, style: const TextStyle(fontSize: 30, height: 1.05, fontWeight: FontWeight.w700, color: Colors.white)),
+        ),
+        if (ligne != null) ...[
+          const SizedBox(height: 4),
+          Text(ligne!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: Color(0xFFE6F0EA))),
+        ],
+      ]),
+    );
+    if (!large || chiffres.isEmpty) return vedette;
+    return Row(children: [
+      Expanded(flex: 13, child: vedette),
+      const SizedBox(width: 14),
+      Expanded(
+        flex: 10,
+        child: SizedBox(
+          height: 130,
+          child: CarteVerre(
+            rayon: 20,
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Row(children: [
+              for (var i = 0; i < chiffres.length; i++)
+                Expanded(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      border: i < chiffres.length - 1 ? Border(right: BorderSide(color: t.bordure)) : null,
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(chiffres[i].$1, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w600, color: t.accent)),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(chiffres[i].$2,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12, height: 1.25, color: t.texteDiscret)),
+                    ]),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+      ),
+    ]);
+  }
+}
+
+/// Éléments en 1 colonne (étroit) ou 2 colonnes (à partir de 640 px de large).
+class GrilleAdaptative extends StatelessWidget {
+  const GrilleAdaptative({super.key, required this.children, this.espacement = 8, this.largeurMin = 640});
+
+  final List<Widget> children;
+  final double espacement;
+  final double largeurMin;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, contraintes) {
+        if (contraintes.maxWidth < largeurMin) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (var i = 0; i < children.length; i++) ...[if (i > 0) SizedBox(height: espacement), children[i]],
+          ]);
+        }
+        final largeur = (contraintes.maxWidth - espacement) / 2;
+        return Wrap(spacing: espacement, runSpacing: espacement, children: [
+          for (final c in children) SizedBox(width: largeur, child: c),
+        ]);
+      });
+}
+
+/// Ligne v2 : bulle colorée, titre, détail, alerte facultative, action à droite.
+class LigneV2 extends StatelessWidget {
+  const LigneV2({
+    super.key,
+    required this.titre,
+    this.icone,
+    this.texteBulle,
+    this.couleur,
+    this.sousTitre,
+    this.alerte,
+    this.couleurAlerte,
+    this.trailing,
+    this.onTap,
+  });
+
+  final String titre;
+  final IconData? icone;
+
+  /// Texte court dans la bulle à la place de l'icône (ex. effectif d'un lot).
+  final String? texteBulle;
+  final Color? couleur;
+  final String? sousTitre;
+  final String? alerte;
+  final Color? couleurAlerte;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tons;
+    final c = couleur ?? t.accent;
+    return CarteVerre(
+      rayon: 16,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Row(children: [
+          Container(
+            width: 42,
+            height: 42,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: c.withValues(alpha: context.estSombre ? 0.18 : 0.12)),
+            child: texteBulle != null
+                ? Text(texteBulle!, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: c))
+                : Icon(icone ?? Icons.circle_outlined, size: 19, color: c),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(titre, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+              if (sousTitre != null && sousTitre!.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(sousTitre!, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: t.texteDiscret)),
+              ],
+              if (alerte != null && alerte!.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(alerte!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: couleurAlerte ?? couleurV2(context, TonV2.terre))),
+              ],
+            ]),
+          ),
+          if (trailing != null) ...[const SizedBox(width: 8), trailing!],
         ]),
+      ),
+    );
+  }
+}
+
+/// Bouton d'action compact d'une ligne (Sevrer, Peser…).
+class BoutonAction extends StatelessWidget {
+  const BoutonAction({super.key, required this.libelle, required this.onPressed});
+
+  final String libelle;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => FilledButton(
+        style: FilledButton.styleFrom(minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 16)),
+        onPressed: onPressed,
+        child: Text(libelle, style: const TextStyle(fontSize: 14)),
+      );
+}
+
+/// Tons d'état des maquettes v2.
+enum TonV2 { vert, bleu, terre, or, rouge, neutre }
+
+/// Couleur d'un ton v2 (texte et icône), adaptée au thème.
+Color couleurV2(BuildContext context, TonV2 ton) {
+  final sombre = context.estSombre;
+  return switch (ton) {
+    TonV2.vert => sombre ? orLepus : vertLepus2,
+    TonV2.bleu => sombre ? const Color(0xFFB5CEFF) : const Color(0xFF2F5FB8),
+    TonV2.terre => sombre ? const Color(0xFFF0B48A) : const Color(0xFF8E5228),
+    TonV2.or => sombre ? const Color(0xFFE9CF98) : const Color(0xFF7E5A0C),
+    TonV2.rouge => sombre ? const Color(0xFFF28B82) : const Color(0xFFB23E2C),
+    TonV2.neutre => sombre ? const Color(0xFFCFC5B4) : const Color(0xFF4E5A54),
+  };
+}
+
+/// Champ de recherche v2 (pilule cerclée de vert).
+class ChampRecherche extends StatelessWidget {
+  const ChampRecherche({super.key, required this.indication, required this.onChanged});
+
+  final String indication;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tons;
+    final bord = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(23),
+      borderSide: BorderSide(color: context.estSombre ? t.bordure : vertLepus2, width: 1.5),
+    );
+    return TextField(
+      onChanged: onChanged,
+      decoration: InputDecoration(
+        isDense: true,
+        hintText: indication,
+        prefixIcon: Icon(Icons.search, color: t.accent),
+        filled: true,
+        fillColor: context.estSombre ? t.verre : const Color(0x8CFFFFFF),
+        border: bord,
+        enabledBorder: bord,
+        focusedBorder: bord.copyWith(borderSide: BorderSide(color: t.accent, width: 2)),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
       ),
     );
   }

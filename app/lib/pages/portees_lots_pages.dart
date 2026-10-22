@@ -8,6 +8,7 @@ import '../data/reproduction.dart';
 import '../widgets/etats.dart';
 import '../widgets/formulaires_elevage.dart';
 import '../widgets/defilant.dart';
+import '../widgets/lepus_ui.dart';
 
 // ---------------------------------------------------------------------
 // Portées
@@ -42,34 +43,55 @@ class _PorteesPageState extends ConsumerState<PorteesPage> {
           ..sort((a, b) => a.dateNaissance.compareTo(b.dateNaissance));
         final autres = toutes.where((p) => !(p.statut == 'allaitement' && p.effectif > 0)).toList();
         final liste = _sousLaMere ? actives : autres;
+        final lapereaux = actives.fold<int>(0, (t, p) => t + p.effectif);
+        final enRetard = actives.where((p) => maintenant.difference(p.dateNaissance).inDays > ageSevrage + 2).length;
+        final marge = margeContenu(context);
         return RefreshIndicator(
           onRefresh: () async {
             ref.invalidate(porteesProvider(ferme.id));
             ref.invalidate(peseesProvider(ferme.id));
           },
           child: ListView(
-            padding: const EdgeInsets.only(bottom: 24),
+            padding: EdgeInsets.fromLTRB(marge, 0, marge, 28),
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                child: Defilant(child: SegmentedButton<bool>(
+              BandeauRubrique(
+                image: 'assets/images/accueil.jpg',
+                alignementPhoto: const Alignment(-0.2, -0.6),
+                surtitre: 'Sous la mère',
+                titre: '${actives.length} portée${actives.length > 1 ? 's' : ''}',
+                ligne: enRetard > 0
+                    ? '$enRetard sevrage${enRetard > 1 ? 's' : ''} en retard à traiter'
+                    : '$lapereaux lapereau${lapereaux > 1 ? 'x' : ''} sous la mère',
+                chiffres: [
+                  ('${actives.length}', 'sous la mère'),
+                  ('$lapereaux', 'lapereaux'),
+                  ('${autres.length}', 'sevrées ou perdues'),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Defilant(
+                child: SegmentedButton<bool>(
+                  showSelectedIcon: false,
                   segments: [
                     ButtonSegment(value: true, label: Text('Sous la mère (${actives.length})')),
                     ButtonSegment(value: false, label: Text('Sevrées ou perdues (${autres.length})')),
                   ],
                   selected: {_sousLaMere},
                   onSelectionChanged: (s) => setState(() => _sousLaMere = s.first),
-                )),
-              ),
-              if (liste.isEmpty) const EtatVide(icone: Icons.child_friendly, message: 'Aucune portée.'),
-              for (final p in liste)
-                _CartePortee(
-                  portee: p,
-                  mere: meres[p.mereId],
-                  age: maintenant.difference(p.dateNaissance).inDays,
-                  ageSevrage: ageSevrage,
-                  pesee: dernierePesee(pesees, porteeId: p.id),
                 ),
+              ),
+              const SizedBox(height: 14),
+              if (liste.isEmpty) const EtatVide(icone: Icons.child_friendly, message: 'Aucune portée.'),
+              GrilleAdaptative(children: [
+                for (final p in liste)
+                  _CartePortee(
+                    portee: p,
+                    mere: meres[p.mereId],
+                    age: maintenant.difference(p.dateNaissance).inDays,
+                    ageSevrage: ageSevrage,
+                    pesee: dernierePesee(pesees, porteeId: p.id),
+                  ),
+              ]),
             ],
           ),
         );
@@ -103,50 +125,40 @@ class _CartePortee extends StatelessWidget {
             'née le ${dateFr(p.dateNaissance)}',
             '${p.nesVivants} nés vivants',
           ];
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: mere?.couleur ?? Theme.of(context).colorScheme.outlineVariant,
-          foregroundColor: Colors.white,
-          child: const Icon(Icons.child_friendly, size: 20),
-        ),
-        title: Row(children: [
-          Flexible(child: Text('${p.code} · mère ${mere?.code ?? '?'}', overflow: TextOverflow.ellipsis)),
-          if (aSevrer) ...[
-            const SizedBox(width: 8),
-            Text(age > ageSevrage + 2 ? 'sevrage en retard' : 'à sevrer',
-                style: TextStyle(color: age > ageSevrage + 2 ? couleurCritique : couleurAttention, fontSize: 12, fontWeight: FontWeight.w600)),
-          ],
-        ]),
-        subtitle: Text(details.join(' · ')),
-        trailing: !active
-            ? null
-            : Row(mainAxisSize: MainAxisSize.min, children: [
-                FilledButton.tonal(
-                  onPressed: () => aSevrer ? ouvrirSevrage(context, p) : ouvrirControlePortee(context, p),
-                  child: Text(aSevrer ? 'Sevrer' : 'Contrôle'),
-                ),
-                PopupMenuButton<String>(
-                  tooltip: 'Autres saisies',
-                  onSelected: (choix) => switch (choix) {
-                    'controle' => ouvrirControlePortee(context, p),
-                    'sevrage' => ouvrirSevrage(context, p),
-                    'adoption' => ouvrirAdoption(context, p),
-                    'mortalite' => ouvrirMortalite(context,
-                        sujetType: 'portee', sujetId: p.id, libelle: 'la portée ${p.code}', effectif: p.effectif),
-                    _ => ouvrirSelection(context, sourceType: 'portee', sourceId: p.id, libelle: p.code),
-                  },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'controle', child: ListTile(leading: Icon(Icons.fact_check), title: Text('Contrôle et pesée'))),
-                    PopupMenuItem(value: 'sevrage', child: ListTile(leading: Icon(Icons.call_split), title: Text('Sevrage vers un lot'))),
-                    PopupMenuItem(value: 'adoption', child: ListTile(leading: Icon(Icons.swap_horiz), title: Text('Adoption par une autre mère'))),
-                    PopupMenuItem(value: 'mortalite', child: ListTile(leading: Icon(Icons.heart_broken_outlined), title: Text('Mortalité'))),
-                    PopupMenuItem(value: 'selection', child: ListTile(leading: Icon(Icons.star_outline), title: Text('Futur reproducteur'))),
-                  ],
-                ),
-              ]),
-      ),
+    final retard = aSevrer && age > ageSevrage + 2;
+    return LigneV2(
+      icone: Icons.child_friendly_outlined,
+      couleur: mere?.couleur ?? couleurV2(context, active ? TonV2.vert : TonV2.neutre),
+      titre: p.code,
+      sousTitre: ['mère ${mere?.code ?? '?'}', ...details].join(' · '),
+      alerte: aSevrer ? (retard ? 'Sevrage en retard' : 'À sevrer') : null,
+      couleurAlerte: retard ? couleurV2(context, TonV2.rouge) : couleurV2(context, TonV2.terre),
+      trailing: !active
+          ? null
+          : Row(mainAxisSize: MainAxisSize.min, children: [
+              BoutonAction(
+                libelle: aSevrer ? 'Sevrer' : 'Contrôle',
+                onPressed: () => aSevrer ? ouvrirSevrage(context, p) : ouvrirControlePortee(context, p),
+              ),
+              PopupMenuButton<String>(
+                tooltip: 'Autres saisies',
+                onSelected: (choix) => switch (choix) {
+                  'controle' => ouvrirControlePortee(context, p),
+                  'sevrage' => ouvrirSevrage(context, p),
+                  'adoption' => ouvrirAdoption(context, p),
+                  'mortalite' => ouvrirMortalite(context,
+                      sujetType: 'portee', sujetId: p.id, libelle: 'la portée ${p.code}', effectif: p.effectif),
+                  _ => ouvrirSelection(context, sourceType: 'portee', sourceId: p.id, libelle: p.code),
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'controle', child: ListTile(leading: Icon(Icons.fact_check), title: Text('Contrôle et pesée'))),
+                  PopupMenuItem(value: 'sevrage', child: ListTile(leading: Icon(Icons.call_split), title: Text('Sevrage vers un lot'))),
+                  PopupMenuItem(value: 'adoption', child: ListTile(leading: Icon(Icons.swap_horiz), title: Text('Adoption par une autre mère'))),
+                  PopupMenuItem(value: 'mortalite', child: ListTile(leading: Icon(Icons.heart_broken_outlined), title: Text('Mortalité'))),
+                  PopupMenuItem(value: 'selection', child: ListTile(leading: Icon(Icons.star_outline), title: Text('Futur reproducteur'))),
+                ],
+              ),
+            ]),
     );
   }
 }
@@ -181,31 +193,49 @@ class _LotsPageState extends ConsumerState<LotsPage> {
         final clos = tous.where((l) => !l.actif).toList();
         final liste = _actifs ? actifs : clos;
         final total = actifs.fold<int>(0, (s, l) => s + l.effectif);
+        final morts = actifs.fold<int>(0, (t, l) => t + l.morts);
+        final marge = margeContenu(context);
         return RefreshIndicator(
           onRefresh: () async {
             ref.invalidate(lotsProvider(ferme.id));
             ref.invalidate(peseesProvider(ferme.id));
           },
           child: ListView(
-            padding: const EdgeInsets.only(bottom: 24),
+            padding: EdgeInsets.fromLTRB(marge, 0, marge, 28),
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                child: Defilant(child: SegmentedButton<bool>(
+              BandeauRubrique(
+                image: 'assets/images/cheptel.jpg',
+                alignementPhoto: const Alignment(0, -0.2),
+                surtitre: 'Lots actifs',
+                titre: '$total lapin${total > 1 ? 's' : ''}',
+                ligne: 'répartis en ${actifs.length} lot${actifs.length > 1 ? 's' : ''}',
+                chiffres: [
+                  ('${actifs.length}', 'lots actifs'),
+                  ('$morts', 'morts dans les lots actifs'),
+                  ('${clos.length}', 'lots clôturés'),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Defilant(
+                child: SegmentedButton<bool>(
+                  showSelectedIcon: false,
                   segments: [
                     ButtonSegment(value: true, label: Text('Actifs (${actifs.length} · $total lapins)')),
                     ButtonSegment(value: false, label: Text('Clôturés (${clos.length})')),
                   ],
                   selected: {_actifs},
                   onSelectionChanged: (s) => setState(() => _actifs = s.first),
-                )),
+                ),
               ),
+              const SizedBox(height: 14),
               if (liste.isEmpty)
                 EtatVide(
                   icone: Icons.groups,
                   message: _actifs ? 'Aucun lot actif. Les lots se créent au sevrage d\'une portée.' : 'Aucun lot clôturé.',
                 ),
-              for (final l in liste) _CarteLot(lot: l, pesee: dernierePesee(pesees, lotId: l.id), seuil: seuil),
+              GrilleAdaptative(children: [
+                for (final l in liste) _CarteLot(lot: l, pesee: dernierePesee(pesees, lotId: l.id), seuil: seuil),
+              ]),
             ],
           ),
         );
@@ -227,40 +257,35 @@ class _CarteLot extends StatelessWidget {
     final taux = l.tauxMortalite ?? 0;
     final alerte = taux > seuil;
     final age = DateTime.now().difference(l.dateConstitution).inDays;
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-          child: Text('${l.effectif}', style: const TextStyle(fontWeight: FontWeight.bold)),
-        ),
-        title: Text('Lot ${l.code}${l.objectif == 'futurs_reproducteurs' ? ' · futurs reproducteurs' : ''}'),
-        subtitle: Text([
-          '${l.effectif} lapin${l.effectif > 1 ? 's' : ''}',
-          'constitué le ${dateFr(l.dateConstitution)} ($age j)',
-          if (l.morts > 0) '${l.morts} mort${l.morts > 1 ? 's' : ''} (${(taux * 100).toStringAsFixed(1).replaceAll('.', ',')} %)',
-          if (pesee != null) '${poidsTexte(pesee!.poidsMoyenKg)} le ${dateFr(pesee!.date)}' else 'jamais pesé',
-        ].join(' · '), style: alerte ? const TextStyle(color: couleurCritique) : null),
-        trailing: !l.actif
-            ? Text('Clôturé', style: TextStyle(color: Theme.of(context).colorScheme.outline))
-            : Row(mainAxisSize: MainAxisSize.min, children: [
-                FilledButton.tonal(onPressed: () => ouvrirPeseeLot(context, l), child: const Text('Peser')),
-                PopupMenuButton<String>(
-                  tooltip: 'Autres saisies',
-                  onSelected: (choix) => switch (choix) {
-                    'mortalite' => ouvrirMortalite(context,
-                        sujetType: 'lot', sujetId: l.id, libelle: 'le lot ${l.code}', effectif: l.effectif),
-                    'transfert' => ouvrirTransfert(context, l),
-                    _ => ouvrirSelection(context, sourceType: 'lot', sourceId: l.id, libelle: 'lot ${l.code}'),
-                  },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'mortalite', child: ListTile(leading: Icon(Icons.heart_broken_outlined), title: Text('Mortalité'))),
-                    PopupMenuItem(value: 'transfert', child: ListTile(leading: Icon(Icons.swap_horiz), title: Text('Transfert vers un autre lot'))),
-                    PopupMenuItem(value: 'selection', child: ListTile(leading: Icon(Icons.star_outline), title: Text('Futur reproducteur'))),
-                  ],
-                ),
-              ]),
-      ),
+    return LigneV2(
+      texteBulle: '${l.effectif}',
+      couleur: couleurV2(context, l.actif ? TonV2.vert : TonV2.neutre),
+      titre: 'Lot ${l.code}${l.objectif == 'futurs_reproducteurs' ? ' · futurs reproducteurs' : ''}',
+      sousTitre: '${l.effectif} lapin${l.effectif > 1 ? 's' : ''} · constitué le ${dateFr(l.dateConstitution)} ($age j)',
+      alerte: [
+        if (l.morts > 0) '${l.morts} mort${l.morts > 1 ? 's' : ''} (${(taux * 100).toStringAsFixed(1).replaceAll('.', ',')} %)',
+        if (pesee != null) '${poidsTexte(pesee!.poidsMoyenKg)} le ${dateFr(pesee!.date)}' else 'jamais pesé',
+      ].join(' · '),
+      couleurAlerte: alerte ? couleurV2(context, TonV2.rouge) : (l.morts > 0 ? couleurV2(context, TonV2.terre) : context.tons.texteDiscret),
+      trailing: !l.actif
+          ? PastilleStatut(texte: 'Clôturé', couleur: couleurV2(context, TonV2.neutre))
+          : Row(mainAxisSize: MainAxisSize.min, children: [
+              BoutonAction(libelle: 'Peser', onPressed: () => ouvrirPeseeLot(context, l)),
+              PopupMenuButton<String>(
+                tooltip: 'Autres saisies',
+                onSelected: (choix) => switch (choix) {
+                  'mortalite' => ouvrirMortalite(context,
+                      sujetType: 'lot', sujetId: l.id, libelle: 'le lot ${l.code}', effectif: l.effectif),
+                  'transfert' => ouvrirTransfert(context, l),
+                  _ => ouvrirSelection(context, sourceType: 'lot', sourceId: l.id, libelle: 'lot ${l.code}'),
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'mortalite', child: ListTile(leading: Icon(Icons.heart_broken_outlined), title: Text('Mortalité'))),
+                  PopupMenuItem(value: 'transfert', child: ListTile(leading: Icon(Icons.swap_horiz), title: Text('Transfert vers un autre lot'))),
+                  PopupMenuItem(value: 'selection', child: ListTile(leading: Icon(Icons.star_outline), title: Text('Futur reproducteur'))),
+                ],
+              ),
+            ]),
     );
   }
 }

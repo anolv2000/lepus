@@ -10,6 +10,7 @@ import '../data/sante_stock.dart';
 import '../widgets/etats.dart';
 import '../widgets/formulaires_sante_stock.dart';
 import '../widgets/defilant.dart';
+import '../widgets/lepus_ui.dart';
 
 List<T> _donnees<T>(AsyncValue<List<T>> v) => v.maybeWhen(data: (l) => l, orElse: () => <T>[]);
 
@@ -29,12 +30,22 @@ class _Section extends StatelessWidget {
   final Color? couleur;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-        child: Text(texte.toUpperCase(),
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: couleur ?? Theme.of(context).colorScheme.outline, letterSpacing: 1.1, fontWeight: FontWeight.w600)),
-      );
+  Widget build(BuildContext context) {
+    // Titre v2 en deux tons : premier mot, puis la suite en vert (ou dans la couleur d'alerte)
+    final i = texte.indexOf(' ');
+    final debut = i < 0 ? texte : texte.substring(0, i);
+    final fin = i < 0 ? '' : texte.substring(i + 1);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 20, 2, 10),
+      child: Text.rich(
+        TextSpan(children: [
+          TextSpan(text: '$debut '),
+          TextSpan(text: fin, style: TextStyle(color: couleur ?? context.tons.accent)),
+        ]),
+        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: -0.3),
+      ),
+    );
+  }
 }
 
 /// Barre de boutons d'action en haut d'un écran.
@@ -46,8 +57,8 @@ class _Actions extends StatelessWidget {
   Widget build(BuildContext context) => boutons.isEmpty
       ? const SizedBox.shrink()
       : Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          child: Wrap(spacing: 8, runSpacing: 8, children: boutons),
+          padding: const EdgeInsets.only(top: 14),
+          child: Wrap(spacing: 10, runSpacing: 10, children: boutons),
         );
 }
 
@@ -84,11 +95,25 @@ class _SantePageState extends ConsumerState<SantePage> {
         final actionsOuvertes = actions.where((a) => !a.terminee).toList();
         final aSuivre = rappels.length + delais.length + actionsOuvertes.length;
         final ouvertes = investigations.where((i) => !i.close).length;
+        final marge = margeContenu(context);
         return RefreshIndicator(
           onRefresh: () => rafraichirSanteStock(ref, ferme.id),
           child: ListView(
-            padding: const EdgeInsets.only(bottom: 24),
+            padding: EdgeInsets.fromLTRB(marge, 0, marge, 28),
             children: [
+              BandeauRubrique(
+                image: 'assets/images/tablette.jpg',
+                surtitre: 'À suivre',
+                titre: '${rappels.length} rappel${rappels.length > 1 ? 's' : ''}',
+                ligne: delais.isEmpty
+                    ? 'Aucun délai d\'attente en cours'
+                    : '${delais.length} délai${delais.length > 1 ? 's' : ''} d\'attente : vente interdite',
+                chiffres: [
+                  ('${rappels.length}', 'rappels de soin'),
+                  ('${actionsOuvertes.length}', 'actions correctives'),
+                  ('$ouvertes', 'investigations ouvertes'),
+                ],
+              ),
               _Actions([
                 if (peutSoigner(role))
                   FilledButton.icon(onPressed: () => ouvrirSoin(context), icon: const Icon(Icons.vaccines), label: const Text('Nouveau soin')),
@@ -96,11 +121,12 @@ class _SantePageState extends ConsumerState<SantePage> {
                   OutlinedButton.icon(
                       onPressed: () => ouvrirInvestigation(context),
                       icon: const Icon(Icons.search),
-                      label: const Text('Ouvrir une investigation')),
+                      label: const Text('Investigation')),
               ]),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                padding: const EdgeInsets.fromLTRB(0, 14, 0, 4),
                 child: Defilant(child: SegmentedButton<String>(
+                  showSelectedIcon: false,
                   segments: [
                     ButtonSegment(value: 'suivre', label: Text('À suivre ($aSuivre)')),
                     ButtonSegment(value: 'soins', label: Text('Soins (${tous.length})')),
@@ -144,45 +170,50 @@ class _SantePageState extends ConsumerState<SantePage> {
     }
     final codes = {for (final i in investigations) i.id: i.code};
     return [
-      if (rappels.isNotEmpty) _Section('Rappels de soin (${rappels.length})'),
-      for (final s in rappels)
-        Card(
-          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          child: ListTile(
-            leading: Icon(Icons.event_repeat, color: joursAvant(s.dateRappel!, maintenant) < 0 ? couleurCritique : couleurAttention),
-            title: Text('${l.produit(s.produitId) ?? l.type(s.typeCode)} · ${l.sujet(s)}'),
-            subtitle: Text(_echeanceTexte(s.dateRappel!, maintenant, 'Rappel')),
-            trailing: peutSoigner(role)
-                ? FilledButton.tonal(onPressed: () => ouvrirSoin(context, rappelDe: s), child: const Text('Faire'))
-                : null,
-          ),
-        ),
-      if (delais.isNotEmpty) _Section('Délais d\'attente : vente interdite (${delais.length})', couleur: couleurCritique),
-      for (final s in delais)
-        Card(
-          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          child: ListTile(
-            leading: const Icon(Icons.block, color: couleurCritique),
-            title: Text(l.sujet(s)),
-            subtitle: Text('Traité avec ${l.produit(s.produitId) ?? '?'} le ${dateFr(s.date)} · '
-                'vente pour la consommation interdite jusqu\'au ${dateFr(s.finDelaiAttente)}'),
-          ),
-        ),
-      if (actions.isNotEmpty) _Section('Actions correctives (${actions.length})'),
-      for (final a in actions)
-        Card(
-          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          child: ListTile(
-            leading: Icon(Icons.task_alt, color: joursAvant(a.echeance, maintenant) < 0 ? couleurCritique : null),
-            title: Text(a.description),
-            subtitle: Text('${codes[a.investigationId] ?? ''} · ${l.personne(a.responsableId)} · '
-                '${_echeanceTexte(a.echeance, maintenant, 'Échéance')}'),
-            trailing: peutInvestiguer(role)
-                ? FilledButton.tonal(onPressed: () => ouvrirSuiviAction(context, a), child: const Text('Suivre'))
-                : null,
-            onTap: () => context.go('/sante/investigation/${a.investigationId}'),
-          ),
-        ),
+      if (rappels.isNotEmpty) ...[
+        _Section('Rappels de soin (${rappels.length})'),
+        GrilleAdaptative(children: [
+          for (final s in rappels)
+            LigneV2(
+              icone: Icons.event_repeat,
+              couleur: couleurV2(context, joursAvant(s.dateRappel!, maintenant) < 0 ? TonV2.rouge : TonV2.terre),
+              titre: '${l.produit(s.produitId) ?? l.type(s.typeCode)} · ${l.sujet(s)}',
+              alerte: _echeanceTexte(s.dateRappel!, maintenant, 'Rappel'),
+              couleurAlerte: couleurV2(context, joursAvant(s.dateRappel!, maintenant) < 0 ? TonV2.rouge : TonV2.terre),
+              trailing: peutSoigner(role) ? BoutonAction(libelle: 'Faire', onPressed: () => ouvrirSoin(context, rappelDe: s)) : null,
+            ),
+        ]),
+      ],
+      if (delais.isNotEmpty) ...[
+        _Section('Délais d\'attente : vente interdite (${delais.length})', couleur: couleurV2(context, TonV2.rouge)),
+        GrilleAdaptative(children: [
+          for (final s in delais)
+            LigneV2(
+              icone: Icons.block,
+              couleur: couleurV2(context, TonV2.rouge),
+              titre: l.sujet(s),
+              sousTitre: 'Traité avec ${l.produit(s.produitId) ?? '?'} le ${dateFr(s.date)}',
+              alerte: 'Vente interdite jusqu\'au ${dateFr(s.finDelaiAttente)}',
+              couleurAlerte: couleurV2(context, TonV2.rouge),
+            ),
+        ]),
+      ],
+      if (actions.isNotEmpty) ...[
+        _Section('Actions correctives (${actions.length})'),
+        GrilleAdaptative(children: [
+          for (final a in actions)
+            LigneV2(
+              icone: Icons.task_alt,
+              couleur: couleurV2(context, joursAvant(a.echeance, maintenant) < 0 ? TonV2.rouge : TonV2.vert),
+              titre: a.description,
+              sousTitre: '${codes[a.investigationId] ?? ''} · ${l.personne(a.responsableId)}',
+              alerte: _echeanceTexte(a.echeance, maintenant, 'Échéance'),
+              couleurAlerte: joursAvant(a.echeance, maintenant) < 0 ? couleurV2(context, TonV2.rouge) : context.tons.texteDiscret,
+              trailing: peutInvestiguer(role) ? BoutonAction(libelle: 'Suivre', onPressed: () => ouvrirSuiviAction(context, a)) : null,
+              onTap: () => context.go('/sante/investigation/${a.investigationId}'),
+            ),
+        ]),
+      ],
     ];
   }
 
@@ -190,13 +221,14 @@ class _SantePageState extends ConsumerState<SantePage> {
     final l = _libelles();
     if (soins.isEmpty) return const [EtatVide(icone: Icons.vaccines, message: 'Aucun soin enregistré.')];
     return [
-      for (final s in soins)
-        Card(
-          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          child: ListTile(
-            leading: CircleAvatar(child: Icon(s.typeCode == 'vaccin' ? Icons.vaccines : Icons.healing, size: 20)),
-            title: Text('${l.type(s.typeCode)} · ${l.sujet(s)}'),
-            subtitle: Text([
+      const SizedBox(height: 10),
+      GrilleAdaptative(children: [
+        for (final s in soins)
+          LigneV2(
+            icone: s.typeCode == 'vaccin' ? Icons.vaccines : Icons.healing,
+            couleur: couleurV2(context, s.typeCode == 'vaccin' ? TonV2.bleu : TonV2.vert),
+            titre: '${l.type(s.typeCode)} · ${l.sujet(s)}',
+            sousTitre: [
               dateFr(s.date),
               '${s.nbSujets} lapin${s.nbSujets > 1 ? 's' : ''}',
               if (s.produitId != null) _produitUtilise(l.produit(s.produitId), s.quantiteProduit, l.unite(s.produitId)),
@@ -204,9 +236,9 @@ class _SantePageState extends ConsumerState<SantePage> {
               ?s.diagnostic,
               ?s.symptomes,
               'par ${l.personne(s.intervenantId)}',
-            ].join(' · ')),
+            ].join(' · '),
           ),
-        ),
+      ]),
     ];
   }
 
@@ -216,25 +248,22 @@ class _SantePageState extends ConsumerState<SantePage> {
       return const [EtatVide(icone: Icons.search, message: 'Aucune investigation. Elles s\'ouvrent après une mortalité anormale.')];
     }
     return [
-      for (final i in investigations)
-        Card(
-          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          child: ListTile(
-            leading: CircleAvatar(
-              backgroundColor: i.close ? Theme.of(context).colorScheme.surfaceContainerHighest : couleurAttention,
-              foregroundColor: i.close ? null : Colors.white,
-              child: Icon(i.close ? Icons.check : Icons.search, size: 20),
-            ),
-            title: Text('${i.code} · ${l.perimetre(i)}'),
-            subtitle: Text([
-              '${libellesStatutsInvestigation[i.statut]} depuis le ${dateFr(i.close ? i.closeLe : i.ouverteLe)}',
-              if (!i.close) '${actions.where((a) => a.investigationId == i.id && !a.terminee).length} action(s) en cours',
-              if (i.close && i.conclusion != null) i.conclusion!,
-            ].join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis),
-            trailing: const Icon(Icons.chevron_right),
+      const SizedBox(height: 10),
+      GrilleAdaptative(children: [
+        for (final i in investigations)
+          LigneV2(
+            icone: i.close ? Icons.check : Icons.search,
+            couleur: couleurV2(context, i.close ? TonV2.neutre : TonV2.terre),
+            titre: '${i.code} · ${l.perimetre(i)}',
+            sousTitre: '${libellesStatutsInvestigation[i.statut]} depuis le ${dateFr(i.close ? i.closeLe : i.ouverteLe)}',
+            alerte: !i.close
+                ? '${actions.where((a) => a.investigationId == i.id && !a.terminee).length} action(s) en cours'
+                : i.conclusion,
+            couleurAlerte: i.close ? context.tons.texteDiscret : null,
+            trailing: Icon(Icons.chevron_right, color: context.tons.texteDiscret),
             onTap: () => context.go('/sante/investigation/${i.id}'),
           ),
-        ),
+      ]),
     ];
   }
 }
@@ -321,12 +350,13 @@ class FicheInvestigationPage extends ConsumerWidget {
           _ => 'Toute la ferme',
         };
         final total = _donnees(deces).fold<int>(0, (s, d) => s + d.quantite);
+        final marge = margeContenu(context);
         return ListView(
-          padding: const EdgeInsets.only(bottom: 24),
+          padding: EdgeInsets.fromLTRB(marge, 0, marge, 28),
           children: [
             ListTile(
-              leading: IconButton(tooltip: 'Retour', icon: const Icon(Icons.arrow_back), onPressed: () => context.go('/sante')),
-              title: Text('${i.code} · $perimetre', style: Theme.of(context).textTheme.titleLarge),
+              contentPadding: EdgeInsets.zero,
+              title: Text('${i.code} · $perimetre', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600)),
               subtitle: Text('${libellesStatutsInvestigation[i.statut]} · ouverte le ${dateFr(i.ouverteLe)} · '
                   'responsable ${personne(i.responsableId)}'),
             ),
@@ -429,11 +459,27 @@ class _StockPageState extends ConsumerState<StockPage> {
         final actifs = tous.where((p) => p.actif && p.stockable).toList();
         final liste = trierProduits(actifs.where((p) => _garde(_filtre, p)));
         final alertes = actifs.where((p) => etatStock(p) != EtatStock.ok).length;
+        final ruptures = actifs.where((p) => etatStock(p) == EtatStock.rupture).length;
+        final marge = margeContenu(context);
         return RefreshIndicator(
           onRefresh: () => rafraichirSanteStock(ref, ferme.id),
           child: ListView(
-            padding: const EdgeInsets.only(bottom: 24),
+            padding: EdgeInsets.fromLTRB(marge, 0, marge, 28),
             children: [
+              BandeauRubrique(
+                image: 'assets/images/aujourdhui.jpg',
+                alignementPhoto: const Alignment(0.6, -0.2),
+                surtitre: alertes > 0 ? 'À racheter' : 'Stock',
+                titre: alertes > 0 ? '$alertes produit${alertes > 1 ? 's' : ''}' : '${actifs.length} produits',
+                ligne: alertes > 0
+                    ? '$ruptures rupture${ruptures > 1 ? 's' : ''} · ${alertes - ruptures} sous le seuil'
+                    : 'Aucun produit sous le seuil',
+                chiffres: [
+                  ('${actifs.length}', 'produits suivis'),
+                  ('$ruptures', 'ruptures'),
+                  ('${alertes - ruptures}', 'sous le seuil'),
+                ],
+              ),
               _Actions([
                 if (peutMouvementerStock(role))
                   FilledButton.icon(onPressed: () => ouvrirRation(context), icon: const Icon(Icons.grass), label: const Text('Aliments servis')),
@@ -445,7 +491,7 @@ class _StockPageState extends ConsumerState<StockPage> {
                 ],
               ]),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                padding: const EdgeInsets.fromLTRB(0, 14, 0, 14),
                 child: Defilant(child: SegmentedButton<String>(
                   showSelectedIcon: false,
                   segments: const [
@@ -458,21 +504,17 @@ class _StockPageState extends ConsumerState<StockPage> {
                   onSelectionChanged: (s) => setState(() => _filtre = s.first),
                 )),
               ),
-              if (alertes > 0)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                  child: Text('$alertes produit${alertes > 1 ? 's' : ''} en rupture ou sous le seuil',
-                      style: const TextStyle(color: couleurCritique, fontWeight: FontWeight.w600)),
-                ),
               if (liste.isEmpty)
                 const EtatVide(icone: Icons.inventory_2, message: 'Aucun produit dans cette catégorie.'),
-              for (final p in liste)
-                _CarteProduit(
-                  produit: p,
-                  lots: lotsFab.where((l) => l.produitId == p.id && l.quantite > 0).toList(),
-                  maintenant: maintenant,
-                  role: role,
-                ),
+              GrilleAdaptative(children: [
+                for (final p in liste)
+                  _CarteProduit(
+                    produit: p,
+                    lots: lotsFab.where((l) => l.produitId == p.id && l.quantite > 0).toList(),
+                    maintenant: maintenant,
+                    role: role,
+                  ),
+              ]),
             ],
           ),
         );
@@ -501,44 +543,44 @@ class _CarteProduit extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = produit;
     final etat = etatStock(p);
-    final couleur = switch (etat) {
-      EtatStock.rupture => couleurCritique,
-      EtatStock.bas => couleurAttention,
-      EtatStock.ok => Theme.of(context).colorScheme.primary,
+    final ton = switch (etat) {
+      EtatStock.rupture => TonV2.rouge,
+      EtatStock.bas => TonV2.or,
+      EtatStock.ok => TonV2.vert,
     };
     final prochain = lotAUtiliser(lots, maintenant);
     final perimes = lots.where((l) => l.peremption != null && joursAvant(l.peremption!, maintenant) < 0).toList();
     final details = [
       libellesCategories[p.categorie] ?? p.categorie,
       if (etat == EtatStock.rupture) 'rupture de stock' else if (etat == EtatStock.bas) 'sous le seuil (${quantiteTexte(p.seuilMin, p.uniteStock)})',
-      if (p.joursRestants != null && p.quantite > 0) '≈ ${p.joursRestants} j au rythme actuel',
+      if (p.joursRestants != null && p.quantite > 0) '≈ ${p.joursRestants} j',
       if (p.consommationJour > 0) '${quantiteTexte(p.consommationJour, p.uniteStock)}/jour',
       if (prochain?.peremption != null) 'lot ${prochain!.numero} périme le ${dateFr(prochain.peremption)}',
       if (perimes.isNotEmpty) '${perimes.length} lot(s) périmé(s) à sortir',
       if (p.delaiAttenteJours != null && p.delaiAttenteJours! > 0) 'délai d\'attente ${p.delaiAttenteJours} j',
     ];
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      child: ListTile(
-        leading: CircleAvatar(backgroundColor: couleur.withValues(alpha: 0.15), foregroundColor: couleur, child: Icon(_icone, size: 20)),
-        title: Text('${p.nom} · ${stockTexte(p)}', style: etat == EtatStock.ok ? null : TextStyle(color: couleur)),
-        subtitle: Text(details.join(' · ')),
-        onTap: () => _historique(context, p),
-        trailing: PopupMenuButton<String>(
-          tooltip: 'Actions',
-          onSelected: (choix) => switch (choix) {
-            'achat' => ouvrirAchat(context, produit: p),
-            'perte' => ouvrirPerte(context, p),
-            _ => _historique(context, p),
-          },
-          itemBuilder: (_) => [
-            const PopupMenuItem(value: 'historique', child: ListTile(leading: Icon(Icons.history), title: Text('Historique'))),
-            if (peutAcheter(role))
-              const PopupMenuItem(value: 'achat', child: ListTile(leading: Icon(Icons.add_shopping_cart), title: Text('Achat'))),
-            if (peutMouvementerStock(role) && p.quantite > 0)
-              const PopupMenuItem(value: 'perte', child: ListTile(leading: Icon(Icons.delete_outline), title: Text('Perte'))),
-          ],
-        ),
+    return LigneV2(
+      icone: _icone,
+      couleur: couleurV2(context, ton),
+      titre: p.nom,
+      sousTitre: details.join(' · '),
+      alerte: stockTexte(p),
+      couleurAlerte: etat == EtatStock.ok ? context.tons.texteDiscret : couleurV2(context, ton),
+      onTap: () => _historique(context, p),
+      trailing: PopupMenuButton<String>(
+        tooltip: 'Actions',
+        onSelected: (choix) => switch (choix) {
+          'achat' => ouvrirAchat(context, produit: p),
+          'perte' => ouvrirPerte(context, p),
+          _ => _historique(context, p),
+        },
+        itemBuilder: (_) => [
+          const PopupMenuItem(value: 'historique', child: ListTile(leading: Icon(Icons.history), title: Text('Historique'))),
+          if (peutAcheter(role))
+            const PopupMenuItem(value: 'achat', child: ListTile(leading: Icon(Icons.add_shopping_cart), title: Text('Achat'))),
+          if (peutMouvementerStock(role) && p.quantite > 0)
+            const PopupMenuItem(value: 'perte', child: ListTile(leading: Icon(Icons.delete_outline), title: Text('Perte'))),
+        ],
       ),
     );
   }

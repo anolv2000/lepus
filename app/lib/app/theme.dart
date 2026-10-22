@@ -7,6 +7,10 @@ const vertLepus = Color(0xFF21693F);
 /// Or LEPUS (accent des maquettes, thème sombre).
 const orLepus = Color(0xFFE9CF98);
 
+/// Vert Lepus v2 (thème clair) et terre cuite (portées, sevrages).
+const vertLepus2 = Color(0xFF2B5E48);
+const terreCuite = Color(0xFFB87444);
+
 /// Couleurs d'état, lisibles sur fond sombre comme sur fond clair
 /// (toujours accompagnées d'un libellé ou d'une icône).
 const couleurCritique = Color(0xFFE0453A);
@@ -35,6 +39,11 @@ class TonsLepus extends ThemeExtension<TonsLepus> {
     required this.surAccent,
     required this.barre,
     required this.voileHaut,
+    required this.pale,
+    required this.bandeau,
+    required this.ombre,
+    required this.logoS,
+    required this.heros,
   });
 
   /// Fond des écrans.
@@ -60,6 +69,15 @@ class TonsLepus extends ThemeExtension<TonsLepus> {
   /// Voile posé en haut des photos (lisibilité du titre).
   final Color voileHaut;
 
+  /// Bulle des icônes (vert pâle en clair), bandeau du haut (laptop, desktop), ombre des cartes.
+  final Color pale;
+  final Color bandeau;
+  final Color ombre;
+
+  /// Couleur du « S » du logo et fond des cartes vedettes (« 3 tâches prioritaires »).
+  final Color logoS;
+  final Color heros;
+
   static const sombre = TonsLepus(
     fond: Color(0xFF0F0E0C),
     verre: Color(0x12FFFFFF),
@@ -72,20 +90,31 @@ class TonsLepus extends ThemeExtension<TonsLepus> {
     surAccent: Color(0xFFFFF8EA),
     barre: Color(0xE026231E),
     voileHaut: Color(0x8C0F0E0C),
+    pale: Color(0x1FE9CF98),
+    bandeau: Color(0xFF171512),
+    ombre: Color(0x00000000),
+    logoS: orLepus,
+    heros: Color(0xFF3A3326),
   );
 
+  // Lepus v2 (maquettes « v2 », « Tablette », « Laptop », « Desktop ») : crème et vert.
   static const clair = TonsLepus(
-    fond: Color(0xFFF7F3EC),
-    verre: Color(0xC7FFFFFF),
-    bordure: Color(0x14000000),
-    texteDoux: Color(0xFF5E574B),
-    texteDiscret: Color(0xFF7A7264),
-    accent: Color(0xFF8A6A2B),
-    accentFond: Color(0x47E9CF98),
-    accentBordure: Color(0xFFC9A961),
-    surAccent: Color(0xFF3A2C0E),
-    barre: Color(0xEBFFFFFF),
-    voileHaut: Color(0xB8F7F3EC),
+    fond: Color(0xFFF5EFE6),
+    verre: Color(0xFFFFFFFF),
+    bordure: Color(0x141D2A24),
+    texteDoux: Color(0xFF4E5A54),
+    texteDiscret: Color(0xFF5B6660),
+    accent: vertLepus2,
+    accentFond: Color(0x332B5E48),
+    accentBordure: Color(0xF2FFFFFF),
+    surAccent: Color(0xFF1F4A38),
+    barre: Color(0xFFFFFFFF),
+    voileHaut: Color(0x00F5EFE6),
+    pale: Color(0xFFE3EEE7),
+    bandeau: Color(0xFFEDE6DA),
+    ombre: Color(0x121E2D26),
+    logoS: Color(0xFFC9A15E),
+    heros: vertLepus2,
   );
 
   @override
@@ -101,6 +130,11 @@ class TonsLepus extends ThemeExtension<TonsLepus> {
         surAccent: surAccent,
         barre: barre,
         voileHaut: voileHaut,
+        pale: pale,
+        bandeau: bandeau,
+        ombre: ombre,
+        logoS: logoS,
+        heros: heros,
       );
 
   @override
@@ -119,6 +153,11 @@ class TonsLepus extends ThemeExtension<TonsLepus> {
       surAccent: m(surAccent, autre.surAccent),
       barre: m(barre, autre.barre),
       voileHaut: m(voileHaut, autre.voileHaut),
+      pale: m(pale, autre.pale),
+      bandeau: m(bandeau, autre.bandeau),
+      ombre: m(ombre, autre.ombre),
+      logoS: m(logoS, autre.logoS),
+      heros: m(heros, autre.heros),
     );
   }
 }
@@ -163,38 +202,38 @@ const _schemaSombre = ColorScheme(
 
 const _schemaClair = ColorScheme(
   brightness: Brightness.light,
-  primary: Color(0xFF8A6A2B),
+  primary: vertLepus2,
   onPrimary: Colors.white,
-  primaryContainer: Color(0xFFF3E5C4),
-  onPrimaryContainer: Color(0xFF3A2C0E),
-  secondary: Color(0xFF5E574B),
+  primaryContainer: Color(0xFFE3EEE7),
+  onPrimaryContainer: Color(0xFF1F4A38),
+  secondary: terreCuite,
   onSecondary: Colors.white,
-  secondaryContainer: Color(0xFFEDE4D3),
-  onSecondaryContainer: Color(0xFF2A251C),
-  tertiary: Color(0xFF1F5FAD),
-  onTertiary: Colors.white,
-  error: Color(0xFFB3261E),
+  secondaryContainer: Color(0xFFF1E1D3),
+  onSecondaryContainer: Color(0xFF6E3D1C),
+  tertiary: Color(0xFFC9A15E),
+  onTertiary: Color(0xFF1D2A24),
+  error: Color(0xFFB23E2C),
   onError: Colors.white,
-  errorContainer: Color(0xFFF9DEDC),
-  onErrorContainer: Color(0xFF410E0B),
-  surface: Color(0xFFF7F3EC),
-  onSurface: Color(0xFF1C1A16),
-  onSurfaceVariant: Color(0xFF5E574B),
+  errorContainer: Color(0xFFF6DDD7),
+  onErrorContainer: Color(0xFF5A1A10),
+  surface: Color(0xFFF5EFE6),
+  onSurface: Color(0xFF1D2A24),
+  onSurfaceVariant: Color(0xFF5B6660),
   surfaceContainerLowest: Colors.white,
-  surfaceContainerLow: Color(0xFFF2EDE4),
-  surfaceContainer: Color(0xFFEDE7DC),
-  surfaceContainerHigh: Color(0xFFE7E0D3),
-  surfaceContainerHighest: Color(0xFFE0D8C9),
-  outline: Color(0xFF8C8475),
-  outlineVariant: Color(0xFFD6CFC1),
-  inverseSurface: Color(0xFF2A251C),
-  onInverseSurface: Color(0xFFF4EFE6),
-  inversePrimary: orLepus,
-  shadow: Colors.black,
+  surfaceContainerLow: Color(0xFFFBF8F3),
+  surfaceContainer: Color(0xFFF2ECE2),
+  surfaceContainerHigh: Color(0xFFFFFFFF),
+  surfaceContainerHighest: Color(0xFFEDE6DA),
+  outline: Color(0xFF8A948F),
+  outlineVariant: Color(0xFFD9D2C6),
+  inverseSurface: Color(0xFF1D2A24),
+  onInverseSurface: Color(0xFFF5EFE6),
+  inversePrimary: Color(0xFF9FD3B0),
+  shadow: Color(0xFF1E2D26),
   scrim: Colors.black,
 );
 
-/// Thème LEPUS. [sombre] : noir et or (par défaut) ; sinon crème et or.
+/// Thème LEPUS. [sombre] : noir et or (par défaut) ; sinon Lepus v2, crème et vert.
 ThemeData themeLepus({bool sombre = true}) {
   final s = sombre ? _schemaSombre : _schemaClair;
   final t = sombre ? TonsLepus.sombre : TonsLepus.clair;
@@ -202,15 +241,20 @@ ThemeData themeLepus({bool sombre = true}) {
   final txt = base.textTheme;
   const pilule = StadiumBorder();
   final rayon16 = BorderRadius.circular(16);
+  // Boutons : pilules en sombre, coins de 12 px en clair (v2)
+  final OutlinedBorder formeBouton = sombre ? pilule : RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
 
   // Bouton principal : or translucide et lumineux (sombre), or plein (clair).
+  // Clair (v2) : vert translucide lumineux, bord blanc
   final principal = FilledButton.styleFrom(
     minimumSize: const Size(64, 50),
-    shape: pilule,
-    backgroundColor: sombre ? const Color(0x61E9CF98) : s.primary,
-    foregroundColor: sombre ? t.surAccent : s.onPrimary,
+    shape: formeBouton,
+    backgroundColor: sombre ? const Color(0x61E9CF98) : const Color(0x332B5E48),
+    foregroundColor: t.surAccent,
     disabledBackgroundColor: s.onSurface.withValues(alpha: 0.08),
-    side: sombre ? const BorderSide(color: Color(0xD9F3DCA8)) : null,
+    side: BorderSide(color: sombre ? const Color(0xD9F3DCA8) : const Color(0xF2FFFFFF)),
+    shadowColor: sombre ? null : const Color(0x8C2B5E48),
+    elevation: sombre ? 0 : 3,
     textStyle: const TextStyle(fontFamily: policeLepus, fontSize: 15, fontWeight: FontWeight.w600),
   );
 
@@ -240,9 +284,14 @@ ThemeData themeLepus({bool sombre = true}) {
     cardTheme: CardThemeData(
       color: t.verre,
       surfaceTintColor: Colors.transparent,
-      elevation: 0,
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: BorderSide(color: t.bordure)),
+      elevation: sombre ? 0 : 2,
+      shadowColor: t.ombre,
+      // Les pages posent déjà leurs marges (20 à 34 px selon le format)
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(sombre ? 22 : 16),
+        side: sombre ? BorderSide(color: t.bordure) : BorderSide.none,
+      ),
     ),
     listTileTheme: ListTileThemeData(
       iconColor: t.texteDoux,
@@ -266,29 +315,30 @@ ThemeData themeLepus({bool sombre = true}) {
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(64, 48),
-        shape: pilule,
-        foregroundColor: s.onSurface,
-        backgroundColor: t.verre,
-        side: BorderSide(color: sombre ? const Color(0x38FFFFFF) : t.bordure),
+        shape: formeBouton,
+        foregroundColor: sombre ? s.onSurface : vertLepus2,
+        backgroundColor: sombre ? t.verre : const Color(0x99FFFFFF),
+        side: BorderSide(color: sombre ? const Color(0x38FFFFFF) : const Color(0x402B5E48)),
       ),
     ),
     textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: t.accent, shape: pilule)),
     iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(minimumSize: const Size(44, 44))),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
-      backgroundColor: sombre ? const Color(0xFF6B5F48) : s.primary,
-      foregroundColor: sombre ? t.surAccent : s.onPrimary,
+      backgroundColor: sombre ? const Color(0xFF6B5F48) : const Color(0xFFE3EEE7),
+      foregroundColor: t.surAccent,
       elevation: 2,
-      shape: pilule,
+      shape: formeBouton,
       extendedTextStyle: const TextStyle(fontFamily: policeLepus, fontWeight: FontWeight.w600),
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
+      // Clair (v2) : onglets blancs, onglet choisi teinté de vert
       style: SegmentedButton.styleFrom(
         backgroundColor: t.verre,
-        foregroundColor: t.texteDoux,
-        selectedBackgroundColor: t.accentFond,
-        selectedForegroundColor: t.surAccent,
-        side: BorderSide(color: t.bordure),
-        shape: pilule,
+        foregroundColor: sombre ? t.texteDoux : const Color(0xFF5B6660),
+        selectedBackgroundColor: sombre ? t.accentFond : const Color(0x212B5E48),
+        selectedForegroundColor: sombre ? t.surAccent : vertLepus2,
+        side: BorderSide(color: sombre ? t.bordure : const Color(0x332B5E48)),
+        shape: formeBouton,
         minimumSize: const Size(0, 44),
         textStyle: const TextStyle(fontFamily: policeLepus, fontWeight: FontWeight.w500),
       ),
@@ -340,6 +390,8 @@ ThemeData themeLepus({bool sombre = true}) {
       indicatorColor: t.accentFond,
       indicatorShape: pilule,
     ),
-    badgeTheme: BadgeThemeData(backgroundColor: orLepus, textColor: const Color(0xFF1A1712)),
+    badgeTheme: sombre
+        ? const BadgeThemeData(backgroundColor: orLepus, textColor: Color(0xFF1A1712))
+        : const BadgeThemeData(backgroundColor: Color(0xFFC2563A), textColor: Colors.white),
   );
 }

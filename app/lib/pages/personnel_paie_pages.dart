@@ -15,6 +15,7 @@ import '../widgets/etats.dart';
 import '../widgets/formulaires_personnel_paie.dart';
 import '../widgets/liens.dart';
 import '../widgets/defilant.dart';
+import '../widgets/lepus_ui.dart';
 
 List<T> _donnees<T>(AsyncValue<List<T>> v) => v.maybeWhen(data: (l) => l, orElse: () => <T>[]);
 
@@ -54,10 +55,21 @@ class _PersonnelPageState extends ConsumerState<PersonnelPage> {
         return RefreshIndicator(
           onRefresh: () async => rafraichirPersonnel(ref, ferme.id),
           child: ListView(
-            padding: const EdgeInsets.only(bottom: 24),
+            padding: EdgeInsets.fromLTRB(margeContenu(context), 0, margeContenu(context), 28),
             children: [
+              BandeauRubrique(
+                image: 'assets/images/tablette.jpg',
+                surtitre: 'Équipe de la ferme',
+                titre: '$actifs personne${actifs > 1 ? 's' : ''}',
+                ligne: '${membres.where((m) => m.actif).length} compte${membres.where((m) => m.actif).length > 1 ? 's' : ''} de l\'application',
+                chiffres: [
+                  ('$actifs', 'personnes actives'),
+                  ('${fiches.length - actifs}', 'parties'),
+                  ('${membres.where((m) => m.actif).length}', 'comptes actifs'),
+                ],
+              ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                padding: const EdgeInsets.only(top: 14),
                 child: Wrap(spacing: 8, runSpacing: 8, children: [
                   if (peutGererPersonnel(role))
                     FilledButton.icon(
@@ -68,7 +80,7 @@ class _PersonnelPageState extends ConsumerState<PersonnelPage> {
                 ]),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                padding: const EdgeInsets.fromLTRB(0, 14, 0, 10),
                 child: Defilant(child: SegmentedButton<String>(
                   segments: [
                     ButtonSegment(value: 'personnel', label: Text('Personnel ($actifs)')),
@@ -82,7 +94,7 @@ class _PersonnelPageState extends ConsumerState<PersonnelPage> {
                 if (fiches.isEmpty) const EtatVide(icone: Icons.badge, message: 'Aucune fiche du personnel.'),
                 for (final f in fiches)
                   Card(
-                    margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    margin: const EdgeInsets.symmetric(vertical: 4),
                     child: ListTile(
                       enabled: f.actif || modifiable,
                       leading: CircleAvatar(child: Text(f.prenom.isEmpty ? '?' : f.prenom[0].toUpperCase())),
@@ -106,7 +118,7 @@ class _PersonnelPageState extends ConsumerState<PersonnelPage> {
                 ),
                 for (final m in membres)
                   Card(
-                    margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    margin: const EdgeInsets.symmetric(vertical: 4),
                     child: ListTile(
                       leading: Icon(m.actif ? Icons.account_circle : Icons.no_accounts,
                           color: m.actif ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.outline),
@@ -169,10 +181,22 @@ class _PaiePageState extends ConsumerState<PaiePage> {
         return RefreshIndicator(
           onRefresh: () async => rafraichirPersonnel(ref, ferme.id),
           child: ListView(
-            padding: const EdgeInsets.only(bottom: 24),
+            padding: EdgeInsets.fromLTRB(margeContenu(context), 0, margeContenu(context), 28),
             children: [
+              BandeauRubrique(
+                image: 'assets/images/bureau.jpg',
+                alignementPhoto: const Alignment(-0.2, 0),
+                surtitre: 'Paie · ${moisTexte(_mois).toLowerCase()}',
+                titre: montantTexte(masse),
+                ligne: 'Payé ${montantTexte(paye)} · reste ${montantTexte(masse - paye)}',
+                chiffres: [
+                  ('${duMois.length}/${personnes.length}', 'bulletins du mois'),
+                  (montantTexte(masse - paye), 'reste à payer'),
+                  ('${avances.length}', 'avances à déduire'),
+                ],
+              ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                padding: const EdgeInsets.only(top: 14),
                 child: Wrap(children: [
                   OutlinedButton.icon(onPressed: () => ouvrirAvance(context), icon: const Icon(Icons.request_quote_outlined), label: const Text('Avance sur salaire')),
                 ]),
@@ -190,7 +214,7 @@ class _PaiePageState extends ConsumerState<PaiePage> {
                     icon: const Icon(Icons.chevron_right)),
               ]),
               Card(
-                margin: const EdgeInsets.symmetric(horizontal: 12),
+                margin: EdgeInsets.zero,
                 child: ListTile(
                   title: Text('Net à payer du mois : ${montantTexte(masse)}'),
                   subtitle: Text('Payé ${montantTexte(paye)} · reste ${montantTexte(masse - paye)} · '
@@ -208,10 +232,10 @@ class _PaiePageState extends ConsumerState<PaiePage> {
                       style: TextStyle(color: Theme.of(context).colorScheme.outline)),
                 ),
               if (aPayerAncien.isNotEmpty) ...[
-                const _Titre('Bulletins des mois précédents à payer', couleur: couleurAttention),
+                _Titre('Bulletins des mois précédents à payer', couleur: couleurV2(context, TonV2.terre)),
                 for (final b in aPayerAncien)
                   Card(
-                    margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    margin: const EdgeInsets.symmetric(vertical: 4),
                     child: ListTile(
                       title: Text('${b.personnelNom} · ${moisTexte(b.debut)}'),
                       subtitle: Text('${b.code} · reste ${montantTexte(b.reste)}'),
@@ -244,11 +268,20 @@ class _Titre extends StatelessWidget {
   final Color? couleur;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
-        child: Text(texte.toUpperCase(),
-            style: TextStyle(color: couleur ?? Theme.of(context).colorScheme.outline, fontWeight: FontWeight.w600, letterSpacing: 1.1)),
-      );
+  Widget build(BuildContext context) {
+    // Titre v2 en deux tons : premier mot, puis la suite en vert (ou dans la couleur donnée)
+    final i = texte.indexOf(' ');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 20, 2, 10),
+      child: Text.rich(
+        TextSpan(children: [
+          TextSpan(text: i < 0 ? texte : '${texte.substring(0, i)} '),
+          if (i >= 0) TextSpan(text: texte.substring(i + 1), style: TextStyle(color: couleur ?? context.tons.accent)),
+        ]),
+        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: -0.3),
+      ),
+    );
+  }
 }
 
 /// Une personne et son bulletin du mois, avec l'action suivante.
@@ -275,7 +308,7 @@ class _LignePaie extends ConsumerWidget {
       _ => FilledButton.tonal(onPressed: () => ouvrirPaiementSalaire(context, b!), child: const Text('Payer')),
     };
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      margin: const EdgeInsets.symmetric(vertical: 4),
       child: ListTile(
         leading: Icon(icone, color: couleur),
         title: Text(p.nomComplet),

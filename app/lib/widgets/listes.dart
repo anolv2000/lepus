@@ -6,6 +6,7 @@ import '../app/theme.dart';
 import '../data/modeles.dart';
 import '../data/regroupement.dart';
 import 'etats.dart';
+import 'lepus_ui.dart';
 
 final _jourLong = DateFormat('EEEE d MMMM', 'fr_FR');
 
@@ -113,7 +114,7 @@ class ListeAlertes extends StatelessWidget {
     }
     final format = DateFormat('d MMM à HH:mm', 'fr_FR');
     return ListView(
-      padding: const EdgeInsets.all(12),
+      padding: EdgeInsets.fromLTRB(margeContenu(context), 0, margeContenu(context), 24),
       children: [
         for (final a in trierAlertes(alertes))
           Card(

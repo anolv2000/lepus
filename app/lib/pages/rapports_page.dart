@@ -12,6 +12,7 @@ import '../data/sante_stock.dart';
 import '../widgets/etats.dart';
 import '../widgets/liens.dart';
 import '../widgets/defilant.dart';
+import '../widgets/lepus_ui.dart';
 
 class RapportsPage extends ConsumerStatefulWidget {
   const RapportsPage({super.key});
@@ -47,10 +48,10 @@ class _RapportsPageState extends ConsumerState<RapportsPage> {
     return RefreshIndicator(
       onRefresh: () async => ref.invalidate(tableauDeBordProvider(cle)),
       child: ListView(
-        padding: const EdgeInsets.only(bottom: 24),
+        padding: EdgeInsets.fromLTRB(margeContenu(context), 0, margeContenu(context), 28),
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+            padding: const EdgeInsets.fromLTRB(0, 14, 0, 4),
             child: Defilant(child: SegmentedButton<Periode>(
               showSelectedIcon: false,
               segments: [for (final p in Periode.values) ButtonSegment(value: p, label: Text(libellesPeriodes[p]!))],
@@ -175,7 +176,7 @@ class _Grille extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
-        margin: const EdgeInsets.symmetric(horizontal: 12),
+        margin: EdgeInsets.zero,
         child: Padding(padding: const EdgeInsets.all(4), child: Wrap(children: enfants)),
       );
 }

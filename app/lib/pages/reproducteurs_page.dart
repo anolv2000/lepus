@@ -8,12 +8,14 @@ import '../data/reproduction.dart';
 import '../widgets/etats.dart';
 import '../widgets/formulaires_reproduction.dart';
 import '../widgets/defilant.dart';
+import '../widgets/lepus_ui.dart';
 
-Color couleurStatut(String? statut, ColorScheme c) => switch (statut) {
-      'gestante' => couleurAttention,
-      'allaitante' => couleurInfo,
-      'saillie' => c.primary,
-      _ => c.outline,
+/// Couleur d'un statut reproductif (tons v2 en clair, or et bleu en sombre).
+Color couleurStatut(BuildContext context, String? statut) => switch (statut) {
+      'gestante' => couleurV2(context, TonV2.or),
+      'allaitante' => couleurV2(context, TonV2.bleu),
+      'saillie' => couleurV2(context, TonV2.terre),
+      _ => couleurV2(context, TonV2.neutre),
     };
 
 /// Liste des reproducteurs actifs, avec recherche et filtre par sexe.
@@ -47,59 +49,70 @@ class _ReproducteursPageState extends ConsumerState<ReproducteursPage> {
                 (a.couleurNom ?? '').toLowerCase().contains(_recherche) ||
                 (a.raceNom ?? '').toLowerCase().contains(_recherche))
             .toList();
+        final marge = margeContenu(context);
         return RefreshIndicator(
           onRefresh: () async => ref.invalidate(animauxProvider(ferme.id)),
           child: ListView(
-            padding: const EdgeInsets.only(bottom: 24),
+            padding: EdgeInsets.fromLTRB(marge, 0, marge, 28),
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                child: TextField(
-                  decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.search),
-                    hintText: 'Numéro, couleur de boucle ou race',
-                    isDense: true,
-                  ),
+              BandeauRubrique(
+                image: 'assets/images/cheptel.jpg',
+                alignementPhoto: const Alignment(0, -0.55),
+                surtitre: 'Cheptel reproducteur',
+                titre: '$nbF femelles · ${liste.length - nbF} mâles',
+                ligne: '${liste.length} animaux actifs',
+                chiffres: [
+                  ('$nbF', 'femelles'),
+                  ('${liste.length - nbF}', 'mâles'),
+                  ('${liste.where((a) => a.statutReproductif == 'allaitante').length}', 'allaitantes'),
+                ],
+              ),
+              const SizedBox(height: 14),
+              LayoutBuilder(builder: (context, c) {
+                final recherche = ChampRecherche(
+                  indication: 'Numéro, couleur de boucle ou race',
                   onChanged: (v) => setState(() => _recherche = v.trim().toLowerCase()),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Defilant(child: SegmentedButton<String>(
-                  segments: [
-                    ButtonSegment(value: 'F', label: Text('Femelles ($nbF)')),
-                    ButtonSegment(value: 'M', label: Text('Mâles (${liste.length - nbF})')),
-                    ButtonSegment(value: 'tous', label: Text('Tous (${liste.length})')),
-                  ],
-                  selected: {_sexe},
-                  onSelectionChanged: (s) => setState(() => _sexe = s.first),
-                )),
-              ),
-              const SizedBox(height: 8),
-              if (filtres.isEmpty) const EtatVide(icone: Icons.search_off, message: 'Aucun reproducteur trouvé.'),
-              for (final a in filtres)
-                ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: a.couleur ?? Theme.of(context).colorScheme.outlineVariant,
-                    foregroundColor: Colors.white,
-                    child: Icon(a.estFemelle ? Icons.female : Icons.male),
+                );
+                final onglets = Defilant(
+                  child: SegmentedButton<String>(
+                    showSelectedIcon: false,
+                    segments: [
+                      ButtonSegment(value: 'F', label: Text('Femelles ($nbF)')),
+                      ButtonSegment(value: 'M', label: Text('Mâles (${liste.length - nbF})')),
+                      ButtonSegment(value: 'tous', label: Text('Tous (${liste.length})')),
+                    ],
+                    selected: {_sexe},
+                    onSelectionChanged: (s) => setState(() => _sexe = s.first),
                   ),
-                  title: Text(a.code),
-                  subtitle: Text([
-                    a.couleurNom,
-                    a.raceNom,
-                    '${ageTexte(a.dateNaissance, maintenant)}${a.naissanceEstimee ? ' (estimé)' : ''}',
-                  ].whereType<String>().join(' · ')),
-                  trailing: a.estFemelle && a.statutReproductif != null
-                      ? Chip(
-                          label: Text(libellesStatut[a.statutReproductif] ?? a.statutReproductif!),
-                          side: BorderSide(color: couleurStatut(a.statutReproductif, Theme.of(context).colorScheme)),
-                          labelStyle: TextStyle(color: couleurStatut(a.statutReproductif, Theme.of(context).colorScheme)),
-                          visualDensity: VisualDensity.compact,
-                        )
-                      : null,
-                  onTap: () => context.go('/reproducteurs/${a.id}'),
-                ),
+                );
+                // Grand écran : recherche et onglets sur une ligne
+                if (c.maxWidth >= 760) {
+                  return Row(children: [Expanded(child: recherche), const SizedBox(width: 12), SizedBox(width: 380, child: onglets)]);
+                }
+                return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [recherche, const SizedBox(height: 12), onglets]);
+              }),
+              const SizedBox(height: 14),
+              if (filtres.isEmpty) const EtatVide(icone: Icons.search_off, message: 'Aucun reproducteur trouvé.'),
+              GrilleAdaptative(children: [
+                for (final a in filtres)
+                  LigneV2(
+                    icone: a.estFemelle ? Icons.female : Icons.male,
+                    couleur: a.couleur ?? couleurV2(context, TonV2.vert),
+                    titre: a.code,
+                    sousTitre: [
+                      a.couleurNom,
+                      a.raceNom,
+                      '${ageTexte(a.dateNaissance, maintenant)}${a.naissanceEstimee ? ' (estimé)' : ''}',
+                    ].whereType<String>().join(' · '),
+                    trailing: a.estFemelle && a.statutReproductif != null
+                        ? PastilleStatut(
+                            texte: libellesStatut[a.statutReproductif] ?? a.statutReproductif!,
+                            couleur: couleurStatut(context, a.statutReproductif),
+                          )
+                        : null,
+                    onTap: () => context.go('/reproducteurs/${a.id}'),
+                  ),
+              ]),
             ],
           ),
         );
@@ -151,86 +164,194 @@ class _Fiche extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final a = animaux[animalId];
-    final theme = Theme.of(context);
     if (a == null) {
       return const EtatVide(icone: Icons.pets, message: 'Reproducteur introuvable (sorti du cheptel ?).');
     }
     final maintenant = DateTime.now();
     final enCours = saillies.where((s) => s.femelleId == a.id && (s.issue == 'en_attente_palpation' || s.issue == 'gestante' || s.issue == 'echec')).firstOrNull;
+    final t = context.tons;
+    final large = context.format != FormatEcran.telephone;
+    final marge = margeContenu(context);
+    final age = '${ageTexte(a.dateNaissance, maintenant)}${a.naissanceEstimee ? ' (estimé)' : ''}';
+    final nbPortees = saillies.where((s) => s.issue == 'mise_bas').length;
+    final derniere = saillies.firstOrNull;
+    final dernierPartenaire = derniere == null ? null : animaux[a.estFemelle ? derniere.maleId : derniere.femelleId]?.code;
+
+    // Photo avec l'étiquette du statut
+    final photo = Container(
+      height: large ? 300 : 236,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(24), boxShadow: ombreCarte(context, flou: 36, y: 18)),
+      child: Stack(fit: StackFit.expand, children: [
+        Image.asset(
+          a.estFemelle && a.statutReproductif == 'allaitante' ? 'assets/images/portee.jpg' : 'assets/images/cheptel.jpg',
+          fit: BoxFit.cover,
+          alignment: const Alignment(-0.1, -0.4),
+          errorBuilder: (context, erreur, pile) => const SizedBox.shrink(),
+        ),
+        if (a.estFemelle && a.statutReproductif != null)
+          Positioned(
+            left: 12,
+            top: 12,
+            child: Container(
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(color: t.fond, borderRadius: BorderRadius.circular(16)),
+              child: PastilleStatut(
+                texte: libellesStatut[a.statutReproductif] ?? a.statutReproductif!,
+                couleur: couleurStatut(context, a.statutReproductif),
+              ),
+            ),
+          ),
+      ]),
+    );
+
+    // Cycle de reproduction (femelles) : étapes franchies en vert
+    final etape = switch (a.statutReproductif) { 'saillie' => 1, 'gestante' => 2, 'allaitante' => 3, _ => 0 };
+    const etapes = ['Saillie', 'Palpation', 'Mise bas', 'Sevrage'];
+    final cycle = CarteVerre(
+      rayon: 18,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const Expanded(child: Text('Cycle de reproduction', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700))),
+          Text(libellesStatut[a.statutReproductif] ?? '—', style: TextStyle(fontSize: 12, color: t.texteDiscret)),
+        ]),
+        const SizedBox(height: 14),
+        Row(children: [
+          for (var i = 0; i < etapes.length; i++) ...[
+            if (i > 0) const SizedBox(width: 6),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Container(height: 5, decoration: BoxDecoration(borderRadius: BorderRadius.circular(3), color: i < etape ? t.accent : t.pale)),
+                const SizedBox(height: 6),
+                Text(etapes[i],
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: i == etape - 1 ? FontWeight.w700 : FontWeight.w400,
+                      color: i == etape - 1 ? t.accent : t.texteDiscret,
+                    )),
+              ]),
+            ),
+          ],
+        ]),
+      ]),
+    );
+
+    // Chiffres clés
+    final infos = <(String, String)>[
+      (age, 'âge'),
+      if (a.estFemelle) ('${a.lapereauxSousMere ?? 0}', 'lapereaux sous la mère'),
+      ('$nbPortees', a.estFemelle ? 'portées' : 'portées obtenues'),
+      (dernierPartenaire ?? '—', a.estFemelle ? 'dernier mâle' : 'dernière femelle'),
+      if (a.estFemelle && a.statutReproductif == 'saillie') (dateFr(a.palpationSuggeree), 'palpation prévue'),
+      if (a.estFemelle && a.statutReproductif == 'gestante') (dateFr(a.miseBasSuggeree), 'mise bas attendue'),
+      if (a.robe != null) (a.robe!, 'robe'),
+    ];
+    final colonnes = large ? 2 : 3;
+    final chiffres = CarteVerre(
+      rayon: 18,
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
+      child: LayoutBuilder(builder: (context, c) {
+        final l = c.maxWidth / colonnes;
+        return Wrap(runSpacing: 14, children: [
+          for (final (valeur, libelle) in infos)
+            SizedBox(
+              width: l,
+              child: Column(children: [
+                Text(valeur, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 2),
+                Text(libelle, textAlign: TextAlign.center, style: TextStyle(fontSize: 11, height: 1.25, color: t.texteDiscret)),
+              ]),
+            ),
+        ]);
+      }),
+    );
+
+    final actions = Wrap(spacing: 10, runSpacing: 10, children: [
+      if (a.estFemelle)
+        FilledButton.icon(
+          onPressed: () => ouvrirSaillie(context, femelleId: a.id),
+          icon: const Icon(Icons.favorite_border),
+          label: const Text('Nouvelle saillie'),
+        ),
+      if (enCours != null && enCours.issue == 'en_attente_palpation')
+        OutlinedButton.icon(
+          onPressed: () => ouvrirPalpation(context, saillieId: enCours.id, femelle: a.code, dateSaillie: enCours.dateSaillie),
+          icon: const Icon(Icons.touch_app),
+          label: const Text('Palpation'),
+        ),
+      if (enCours != null && enCours.issue != 'en_attente_palpation')
+        OutlinedButton.icon(
+          onPressed: () => ouvrirMiseBas(context, saillieId: enCours.id, femelle: a.code, dateSaillie: enCours.dateSaillie),
+          icon: const Icon(Icons.child_friendly),
+          label: const Text('Mise bas'),
+        ),
+    ]);
+
+    final (debut, fin) = (a.code.substring(0, (a.code.length / 2).floor()), a.code.substring((a.code.length / 2).floor()));
+    final identite = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text.rich(
+        TextSpan(children: [TextSpan(text: debut), TextSpan(text: fin, style: TextStyle(color: t.accent))]),
+        style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w600, letterSpacing: -0.5, height: 1.1),
+      ),
+      const SizedBox(height: 2),
+      Text([a.estFemelle ? 'Femelle' : 'Mâle', a.couleurNom == null ? null : 'Boucle ${a.couleurNom!.toLowerCase()}', a.raceNom, age]
+          .whereType<String>()
+          .join(' · '), style: TextStyle(fontSize: 13, color: t.texteDiscret)),
+    ]);
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.fromLTRB(marge, 0, marge, 28),
       children: [
-        Row(children: [
-          IconButton(tooltip: 'Retour à la liste', onPressed: () => context.go('/reproducteurs'), icon: const Icon(Icons.arrow_back)),
-          const SizedBox(width: 4),
-          CircleAvatar(
-            radius: 28,
-            backgroundColor: a.couleur ?? theme.colorScheme.outlineVariant,
-            foregroundColor: Colors.white,
-            child: Icon(a.estFemelle ? Icons.female : Icons.male, size: 30),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(a.code, style: theme.textTheme.headlineSmall),
-              Text([a.estFemelle ? 'Femelle' : 'Mâle', a.couleurNom, a.raceNom].whereType<String>().join(' · ')),
-            ]),
-          ),
-        ]),
-        const SizedBox(height: 16),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Wrap(spacing: 32, runSpacing: 12, children: [
-              _Info('Âge', '${ageTexte(a.dateNaissance, maintenant)}${a.naissanceEstimee ? ' (estimé)' : ''}'),
-              _Info('Né(e) le', dateFr(a.dateNaissance)),
-              if (a.robe != null) _Info('Robe', a.robe!),
-              if (a.estFemelle) _Info('Statut', libellesStatut[a.statutReproductif] ?? '—'),
-              if (a.estFemelle && (a.lapereauxSousMere ?? 0) > 0) _Info('Sous la mère', '${a.lapereauxSousMere} lapereaux'),
-              if (a.estFemelle && a.statutReproductif == 'saillie') _Info('Palpation prévue', dateFr(a.palpationSuggeree)),
-              if (a.estFemelle && a.statutReproductif == 'gestante') _Info('Mise bas attendue', dateFr(a.miseBasSuggeree)),
-            ]),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          if (a.estFemelle)
-            FilledButton.icon(
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-              onPressed: () => ouvrirSaillie(context, femelleId: a.id),
-              icon: const Icon(Icons.favorite_border),
-              label: const Text('Nouvelle saillie'),
+        if (large)
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: photo),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                identite,
+                const SizedBox(height: 14),
+                if (a.estFemelle) ...[cycle, const SizedBox(height: 12)],
+                chiffres,
+                const SizedBox(height: 14),
+                actions,
+              ]),
             ),
-          if (enCours != null && enCours.issue == 'en_attente_palpation')
-            FilledButton.tonalIcon(
-              onPressed: () => ouvrirPalpation(context, saillieId: enCours.id, femelle: a.code, dateSaillie: enCours.dateSaillie),
-              icon: const Icon(Icons.touch_app),
-              label: const Text('Palpation'),
-            ),
-          if (enCours != null && enCours.issue != 'en_attente_palpation')
-            FilledButton.tonalIcon(
-              onPressed: () => ouvrirMiseBas(context, saillieId: enCours.id, femelle: a.code, dateSaillie: enCours.dateSaillie),
-              icon: const Icon(Icons.child_friendly),
-              label: const Text('Mise bas'),
+          ])
+        else ...[
+          photo,
+          const SizedBox(height: 14),
+          identite,
+          const SizedBox(height: 14),
+          if (a.estFemelle) ...[cycle, const SizedBox(height: 12)],
+          chiffres,
+          const SizedBox(height: 14),
+          actions,
+        ],
+        const SizedBox(height: 22),
+        TitreDeuxTons('Historique des', 'saillies (${saillies.length})'),
+        const SizedBox(height: 10),
+        if (saillies.isEmpty)
+          CarteVerre(child: Text('Aucune saillie enregistrée.', style: TextStyle(color: t.texteDoux))),
+        GrilleAdaptative(children: [
+          for (final s in saillies)
+            LigneV2(
+              icone: switch (s.issue) {
+                'mise_bas' => Icons.child_friendly,
+                'gestante' => Icons.pregnant_woman,
+                'palpation_negative' => Icons.cancel_outlined,
+                'echec' => Icons.report_problem_outlined,
+                _ => Icons.hourglass_empty,
+              },
+              couleur: switch (s.issue) {
+                'mise_bas' => couleurV2(context, TonV2.bleu),
+                'gestante' => couleurV2(context, TonV2.or),
+                'palpation_negative' || 'echec' => couleurV2(context, TonV2.rouge),
+                _ => couleurV2(context, TonV2.vert),
+              },
+              titre: '${dateFr(s.dateSaillie)} · avec ${animaux[a.estFemelle ? s.maleId : s.femelleId]?.code ?? 'un animal sorti'}',
+              sousTitre: _detail(s),
             ),
         ]),
-        const SizedBox(height: 20),
-        Text('Historique des saillies (${saillies.length})', style: theme.textTheme.titleMedium),
-        if (saillies.isEmpty) const ListTile(title: Text('Aucune saillie enregistrée.')),
-        for (final s in saillies)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(switch (s.issue) {
-              'mise_bas' => Icons.child_friendly,
-              'gestante' => Icons.pregnant_woman,
-              'palpation_negative' => Icons.cancel_outlined,
-              'echec' => Icons.report_problem_outlined,
-              _ => Icons.hourglass_empty,
-            }),
-            title: Text('${dateFr(s.dateSaillie)} · avec ${animaux[a.estFemelle ? s.maleId : s.femelleId]?.code ?? 'un animal sorti'}'),
-            subtitle: Text(_detail(s)),
-          ),
       ],
     );
   }
@@ -246,17 +367,4 @@ class _Fiche extends StatelessWidget {
     if (s.issue == 'en_attente_palpation') return '$issue le ${dateFr(s.palpationSuggeree)}';
     return issue;
   }
-}
-
-class _Info extends StatelessWidget {
-  const _Info(this.libelle, this.valeur);
-
-  final String libelle;
-  final String valeur;
-
-  @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Text(libelle, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: Theme.of(context).colorScheme.outline)),
-        Text(valeur, style: Theme.of(context).textTheme.bodyLarge),
-      ]);
 }

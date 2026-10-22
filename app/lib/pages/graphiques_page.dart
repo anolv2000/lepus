@@ -12,6 +12,7 @@ import '../data/metriques.dart';
 import '../data/rapports.dart';
 import '../widgets/etats.dart';
 import '../widgets/defilant.dart';
+import '../widgets/lepus_ui.dart';
 
 // Couleurs des séries : lisibles sur fond sombre comme sur fond clair.
 const _bleu = couleurInfo;
@@ -44,7 +45,7 @@ class _GraphiquesPageState extends ConsumerState<GraphiquesPage> {
       length: onglets.length,
       child: Column(children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          padding: EdgeInsets.fromLTRB(margeContenu(context), 4, margeContenu(context), 0),
           child: Defilant(child: SegmentedButton<PeriodeGraphique>(
             showSelectedIcon: false,
             segments: [
@@ -85,7 +86,7 @@ class _Effectif extends StatelessWidget {
     final p = s.points;
     if (p.isEmpty) return const EtatVide(icone: Icons.show_chart, message: 'Aucune donnée sur la période.');
     final dernier = p.last;
-    return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+    return ListView(padding: EdgeInsets.fromLTRB(margeContenu(context), 0, margeContenu(context), 28), children: [
       _Chiffres([
         ('${dernier.total}', 'lapins aujourd\'hui'),
         ('${dernier.reproducteurs}', 'reproducteurs'),
@@ -115,7 +116,7 @@ class _Mortalite extends StatelessWidget {
     final p = s.points;
     if (p.isEmpty) return const EtatVide(icone: Icons.show_chart, message: 'Aucune donnée sur la période.');
     final taux = s.tauxMortaliteJeunes;
-    return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+    return ListView(padding: EdgeInsets.fromLTRB(margeContenu(context), 0, margeContenu(context), 28), children: [
       _Chiffres([
         ('${s.morts}', 'morts sur la période'),
         (pourcentTexte(taux), 'mortalité des jeunes'),
@@ -153,7 +154,7 @@ class _Production extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = s.points;
     if (p.isEmpty) return const EtatVide(icone: Icons.show_chart, message: 'Aucune donnée sur la période.');
-    return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+    return ListView(padding: EdgeInsets.fromLTRB(margeContenu(context), 0, margeContenu(context), 28), children: [
       _Chiffres([
         ('${p.fold<int>(0, (a, x) => a + x.misesBas)}', 'mises bas'),
         ('${s.naissances}', 'nés vivants'),
@@ -188,7 +189,7 @@ class _Ventes extends StatelessWidget {
     final p = s.points;
     if (p.isEmpty) return const EtatVide(icone: Icons.show_chart, message: 'Aucune donnée sur la période.');
     final resultat = s.ventes - s.charges;
-    return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+    return ListView(padding: EdgeInsets.fromLTRB(margeContenu(context), 0, margeContenu(context), 28), children: [
       _Chiffres([
         (montantTexte(s.ventes), 'ventes'),
         (montantTexte(s.charges), 'charges'),
@@ -232,7 +233,7 @@ class _Chiffres extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
-        margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+        margin: const EdgeInsets.only(top: 12),
         child: Padding(
           padding: const EdgeInsets.all(4),
           child: Wrap(children: [
@@ -373,7 +374,7 @@ class _Graphique extends StatelessWidget {
   Widget build(BuildContext context) {
     final vide = series.every((s) => s.valeurs.every((v) => v == 0));
     return Card(
-      margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+      margin: const EdgeInsets.only(top: 12),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 12, 16, 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

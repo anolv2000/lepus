@@ -10,6 +10,7 @@ import '../data/regroupement.dart';
 import '../widgets/etats.dart';
 import '../widgets/formulaires_reproduction.dart';
 import '../widgets/defilant.dart';
+import '../widgets/lepus_ui.dart';
 
 List<T> _donnees<T>(AsyncValue<List<T>> v) => v.maybeWhen(data: (l) => l, orElse: () => <T>[]);
 
@@ -99,10 +100,10 @@ class _OngletFerme extends StatelessWidget {
   final MaFerme ferme;
 
   @override
-  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+  Widget build(BuildContext context) => ListView(padding: EdgeInsets.fromLTRB(margeContenu(context), 0, margeContenu(context), 28), children: [
         const _Titre('La ferme'),
         Card(
-          margin: const EdgeInsets.symmetric(horizontal: 12),
+          margin: EdgeInsets.zero,
           child: ListTile(
             leading: const Icon(Icons.agriculture),
             title: Text(ferme.nom),
@@ -174,13 +175,13 @@ class _OngletDelais extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => ref.watch(parametresDetailProvider(fermeId)).when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => EtatErreur(erreur: e, reessayer: () => ref.invalidate(parametresDetailProvider(fermeId))),
-        data: (parametres) => ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+        data: (parametres) => ListView(padding: EdgeInsets.fromLTRB(margeContenu(context), 0, margeContenu(context), 28), children: [
           const _Aide('Valeurs utilisées pour les tâches, les alertes et la paie. Une valeur modifiée s\'applique à cette ferme '
               'seulement ; « standard » est la valeur recommandée par LEPUS.'),
           for (final (groupe, liste) in grouperParametres(parametres)) ...[
             _Titre(groupe),
             Card(
-              margin: const EdgeInsets.symmetric(horizontal: 12),
+              margin: EdgeInsets.zero,
               child: Column(children: [
                 for (final p in liste)
                   ListTile(
@@ -275,9 +276,9 @@ class _OngletBoucles extends ConsumerWidget {
     return couleurs.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) => EtatErreur(erreur: e, reessayer: () => ref.invalidate(couleursDetailProvider(fermeId))),
-      data: (liste) => ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+      data: (liste) => ListView(padding: EdgeInsets.fromLTRB(margeContenu(context), 0, margeContenu(context), 28), children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          padding: const EdgeInsets.only(top: 14),
           child: Wrap(spacing: 8, runSpacing: 8, children: [
             FilledButton.icon(
                 onPressed: () => _ouvrir(context, const _FormulaireCouleur()), icon: const Icon(Icons.add), label: const Text('Couleur de boucle')),
@@ -291,7 +292,7 @@ class _OngletBoucles extends ConsumerWidget {
         if (liste.isEmpty) const ListTile(title: Text('Aucune couleur de boucle.')),
         for (final c in liste)
           Card(
-            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+            margin: const EdgeInsets.symmetric(vertical: 3),
             child: ListTile(
               leading: CircleAvatar(backgroundColor: couleurHex(c.hex), radius: 14),
               title: Text(c.nom, style: c.actif ? null : TextStyle(color: Theme.of(context).colorScheme.outline)),
@@ -459,9 +460,9 @@ class _OngletBatiments extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => ref.watch(batimentsDetailProvider(fermeId)).when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => EtatErreur(erreur: e, reessayer: () => ref.invalidate(batimentsDetailProvider(fermeId))),
-        data: (batiments) => ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+        data: (batiments) => ListView(padding: EdgeInsets.fromLTRB(margeContenu(context), 0, margeContenu(context), 28), children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            padding: const EdgeInsets.only(top: 14),
             child: Wrap(children: [
               FilledButton.icon(
                   onPressed: () => _ouvrir(context, const _FormulaireBatiment()), icon: const Icon(Icons.add), label: const Text('Bâtiment')),
@@ -471,7 +472,7 @@ class _OngletBatiments extends ConsumerWidget {
           if (batiments.isEmpty) const EtatVide(icone: Icons.warehouse_outlined, message: 'Aucun bâtiment enregistré.'),
           for (final b in batiments)
             Card(
-              margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              margin: const EdgeInsets.only(top: 8),
               child: ExpansionTile(
                 leading: Icon(Icons.warehouse_outlined, color: b.actif ? null : Theme.of(context).colorScheme.outline),
                 title: Text(b.nom),
@@ -653,12 +654,12 @@ class _OngletListes extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => ref.watch(valeursListesProvider(fermeId)).when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => EtatErreur(erreur: e, reessayer: () => ref.invalidate(valeursListesProvider(fermeId))),
-        data: (valeurs) => ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+        data: (valeurs) => ListView(padding: EdgeInsets.fromLTRB(margeContenu(context), 0, margeContenu(context), 28), children: [
           const _Aide('Les valeurs standard (🔒) sont communes à toutes les fermes LEPUS. Ajoutez les vôtres : '
               'elles apparaissent dans les formulaires ; une valeur ajoutée peut être désactivée.'),
           for (final e in listesModifiables.entries)
             Card(
-              margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              margin: const EdgeInsets.only(top: 8),
               child: ExpansionTile(
                 title: Text(e.value),
                 subtitle: Text('${valeurs.where((v) => v.liste == e.key && v.actif).length} valeurs'),
