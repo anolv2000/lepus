@@ -65,6 +65,10 @@ String messageConnexion(String? code, String message) {
   }
   if (code == 'user_already_exists' || m.contains('already registered')) return 'Un compte existe déjà avec cet e-mail.';
   if (code == 'weak_password' || m.contains('password should')) return 'Mot de passe trop court (6 caractères minimum).';
+  if (code == 'same_password' || m.contains('different from the old')) return 'Choisissez un mot de passe différent de l\'ancien.';
+  if (code == 'over_email_send_rate_limit' || m.contains('rate limit') || m.contains('security purposes')) {
+    return 'Trop de demandes : réessayez dans quelques minutes.';
+  }
   if (m.contains('failed host lookup') || m.contains('socketexception') || m.contains('clientexception')) {
     return 'Serveur injoignable : vérifiez la connexion.';
   }

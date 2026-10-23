@@ -11,6 +11,7 @@ import '../pages/graphiques_page.dart';
 import '../pages/finances_pages.dart';
 import '../pages/inscription_page.dart';
 import '../pages/menu_page.dart';
+import '../pages/mot_de_passe_page.dart';
 import '../pages/nouvelle_ferme_page.dart';
 import '../pages/parametres_page.dart';
 import '../pages/personnel_paie_pages.dart';
@@ -32,7 +33,9 @@ final routeurProvider = Provider<GoRouter>((ref) {
       final chemin = etat.matchedLocation;
       final publique = chemin == '/connexion' || chemin == '/inscription';
       if (!session.connecte) return publique ? null : '/connexion';
-      if (publique) return '/fermes';
+      // Mot de passe temporaire ou lien « mot de passe oublié » : nouveau mot de passe d'abord
+      if (session.doitChangerMotDePasse) return chemin == '/mot-de-passe' ? null : '/mot-de-passe';
+      if (publique || chemin == '/mot-de-passe') return '/fermes';
       final ferme = session.ferme;
       if (ferme == null) return chemin.startsWith('/fermes') ? null : '/fermes';
       // Rubrique non autorisée pour ce rôle (lien ou favori) → accueil
@@ -43,6 +46,7 @@ final routeurProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/connexion', builder: (context, etat) => const ConnexionPage()),
       GoRoute(path: '/inscription', builder: (context, etat) => const InscriptionPage()),
+      GoRoute(path: '/mot-de-passe', builder: (context, etat) => const MotDePassePage()),
       GoRoute(path: '/fermes', builder: (context, etat) => const FermesPage(), routes: [
         GoRoute(
           path: 'nouvelle',

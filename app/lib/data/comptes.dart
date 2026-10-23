@@ -1,4 +1,5 @@
 // Comptes et fermes : inscription, demandes d'adhésion, validation des fermes par LEPUS, logo.
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -367,4 +368,39 @@ Future<String> deposerLogo(SupabaseClient c, {required String fermeId, required 
 
 Future<void> retirerLogo(SupabaseClient c, {required String fermeId}) async {
   await c.rpc('rpc_definir_logo_ferme', params: {'p_operation_id': nouvelleOperation(), 'p_ferme_id': fermeId, 'p_chemin': null});
+}
+
+// ---------------------------------------------------------------------
+// Mot de passe oublié
+// ---------------------------------------------------------------------
+
+/// Lettres et chiffres faciles à dicter (sans 0/O, 1/l/I).
+const _alphabetMotDePasse = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+
+/// Mot de passe temporaire de 10 caractères, donné de vive voix par le propriétaire.
+String motDePasseTemporaire([Random? alea]) {
+  final r = alea ?? Random.secure();
+  return List.generate(10, (_) => _alphabetMotDePasse[r.nextInt(_alphabetMotDePasse.length)]).join();
+}
+
+/// Adresse de retour du lien « mot de passe oublié » (web) ; null ailleurs (lien vers le site).
+String? adresseRetourMotDePasse(Uri page, {required bool web}) => web ? '${page.origin}/?recuperation=1' : null;
+
+/// Envoie le lien « mot de passe oublié » (Supabase ne dit pas si le compte existe).
+Future<void> envoyerLienMotDePasse(SupabaseClient c, {required String email, String? retour}) =>
+    c.auth.resetPasswordForEmail(email.trim().toLowerCase(), redirectTo: retour);
+
+/// Le propriétaire ou l'administrateur donne un mot de passe temporaire à un membre de la ferme.
+Future<void> reinitialiserMotDePasse(SupabaseClient c,
+    {required String fermeId, required String profilId, required String motDePasse}) async {
+  await c.rpc('rpc_reinitialiser_mot_de_passe',
+      params: {'p_ferme_id': fermeId, 'p_profil_id': profilId, 'p_mot_de_passe': motDePasse});
+}
+
+/// Enregistre le nouveau mot de passe de l'utilisateur connecté (fin du mot de passe temporaire).
+Future<void> changerMonMotDePasse(SupabaseClient c, String motDePasse) async {
+  await c.auth.updateUser(UserAttributes(
+    password: motDePasse,
+    data: {'mdp_temporaire': false, 'mdp_change_le': DateTime.now().toUtc().toIso8601String()},
+  ));
 }

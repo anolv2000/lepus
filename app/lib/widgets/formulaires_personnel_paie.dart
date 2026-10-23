@@ -14,6 +14,7 @@ import '../data/reproduction.dart';
 import 'etats.dart';
 import 'formulaires_reproduction.dart';
 import '../i18n/i18n.dart';
+import 'mot_de_passe.dart';
 
 Future<bool> _ouvrir(BuildContext context, Widget formulaire) async =>
     (await showDialog<bool>(context: context, builder: (_) => formulaire)) ?? false;
@@ -347,6 +348,18 @@ class _FormulaireRoleMembreState extends ConsumerState<FormulaireRoleMembre> wit
           value: _actif,
           onChanged: (v) => setState(() => _actif = v),
         ),
+        // Mot de passe oublié : un mot de passe temporaire, à donner à la personne
+        if (m.actif &&
+            m.profilId != ref.watch(sessionProvider).utilisateur?.id &&
+            (ferme.role == 'proprietaire' || !const ['proprietaire', 'administrateur'].contains(m.role)))
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: enCours ? null : () => donnerMotDePasseTemporaire(context, ref, fermeId: ferme.id, membre: m),
+              icon: const Icon(Icons.key_outlined),
+              label: const Text('Donner un mot de passe temporaire'),
+            ),
+          ),
       ],
     );
   }

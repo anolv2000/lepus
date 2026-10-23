@@ -13,6 +13,7 @@ import '../widgets/etats.dart';
 import '../widgets/lepus_ui.dart';
 import '../i18n/i18n.dart';
 import '../widgets/bouton_langue.dart';
+import '../widgets/mot_de_passe.dart';
 
 class ConnexionPage extends ConsumerStatefulWidget {
   const ConnexionPage({super.key});
@@ -142,7 +143,14 @@ class _ConnexionPageState extends ConsumerState<ConnexionPage> {
           ),
           validator: (v) => (v == null || v.isEmpty) ? tr('Mot de passe requis') : null,
         ),
-        const SizedBox(height: 20),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            onPressed: _enCours ? null : () => demanderLienMotDePasse(context, ref, email: _email.text),
+            child: const Text('Mot de passe oublié ?'),
+          ),
+        ),
+        const SizedBox(height: 8),
         FilledButton(
           onPressed: _enCours ? null : _seConnecter,
           child: _enCours
