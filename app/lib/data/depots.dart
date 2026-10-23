@@ -20,7 +20,13 @@ final mesFermesProvider = FutureProvider<List<MaFerme>>((ref) async {
   return [
     for (final f in (j['fermes'] as List? ?? const []).cast<Map<String, dynamic>>())
       if (f['statut'] == 'active')
-        MaFerme(id: f['id'] as String, nom: f['nom'] as String, localite: f['localite'] as String?, role: f['role'] as String),
+        MaFerme(
+          id: f['id'] as String,
+          nom: f['nom'] as String,
+          localite: f['localite'] as String?,
+          role: f['role'] as String,
+          logo: f['logo'] as String?,
+        ),
   ];
 });
 

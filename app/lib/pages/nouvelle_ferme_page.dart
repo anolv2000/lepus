@@ -13,6 +13,8 @@ import '../data/parametres.dart';
 import '../data/regroupement.dart';
 import '../widgets/etats.dart';
 import '../widgets/lepus_ui.dart';
+import '../widgets/logo_ferme.dart';
+import '../widgets/panneau_inscription.dart';
 
 class NouvelleFermePage extends ConsumerStatefulWidget {
   const NouvelleFermePage({super.key, this.organisationId});
@@ -26,8 +28,14 @@ class NouvelleFermePage extends ConsumerStatefulWidget {
 
 class _NouvelleFermePageState extends ConsumerState<NouvelleFermePage> {
   final _formulaireFerme = GlobalKey<FormState>();
-  late final _nom = TextEditingController();
-  late final _localite = TextEditingController();
+  // Ferme saisie à l'inscription (« Je crée ma ferme ») : reprise tant que le compte n'a encore aucune ferme
+  late final Map<String, dynamic>? _creation = _ajoutOrganisation ||
+          (ref.read(monCompteProvider).value?.fermes.isNotEmpty ?? false)
+      ? null
+      : (ref.read(sessionProvider).utilisateur?.userMetadata?['creation'] as Map?)?.cast<String, dynamic>();
+  late final _nom = TextEditingController(text: _creation?['nom_ferme'] as String? ?? '');
+  late final _localite = TextEditingController(text: _creation?['localite'] as String? ?? '');
+  late LogoChoisi? _logo = _ajoutOrganisation ? null : logoEnAttente;
   late final _organisation = TextEditingController();
   late final _telephone = TextEditingController(
       text: ref.read(sessionProvider).utilisateur?.userMetadata?['telephone'] as String? ?? '');
@@ -72,6 +80,16 @@ class _NouvelleFermePageState extends ConsumerState<NouvelleFermePage> {
         batiments: _batiments,
         couleurs: _couleurs,
       );
+      // Logo : déposé une fois la ferme créée ; un échec n'annule pas la création
+      String? erreurLogo;
+      if (_logo != null) {
+        try {
+          await deposerLogo(ref.read(supabaseProvider), fermeId: r.fermeId, logo: _logo!);
+          logoEnAttente = null;
+        } catch (e) {
+          erreurLogo = 'Le logo n\'a pas pu être enregistré (${messageLisible(e)}) : ajoutez-le dans Paramètres › Ferme.';
+        }
+      }
       rafraichirCompte(ref);
       if (!mounted) return;
       final active = r.statut == 'active';
@@ -91,6 +109,10 @@ class _NouvelleFermePageState extends ConsumerState<NouvelleFermePage> {
             const Text('Code de la ferme, à donner à votre personnel :', textAlign: TextAlign.center),
             const SizedBox(height: 6),
             _CodeFerme(code: r.code),
+            if (erreurLogo != null) ...[
+              const SizedBox(height: 12),
+              Text(erreurLogo, textAlign: TextAlign.center, style: TextStyle(color: couleurV2(context, TonV2.terre))),
+            ],
           ]),
           actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Terminer'))],
         ),
@@ -117,6 +139,7 @@ class _NouvelleFermePageState extends ConsumerState<NouvelleFermePage> {
               controller: _nom,
               textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(labelText: 'Nom de la ferme', hintText: 'ex. Ferme Bénin Lapin'),
+              onChanged: (_) => setState(() {}),
               validator: (v) => (v == null || v.trim().isEmpty) ? 'Le nom est obligatoire' : null,
             ),
             const SizedBox(height: 14),
@@ -125,6 +148,8 @@ class _NouvelleFermePageState extends ConsumerState<NouvelleFermePage> {
               textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(labelText: 'Localité', hintText: 'ex. Tori-Bossito'),
             ),
+            const SizedBox(height: 16),
+            ChoixLogo(nomFerme: _nom.text.trim(), logo: _logo, onChoix: (l) => setState(() => _logo = l)),
             if (!_ajoutOrganisation) ...[
               const SizedBox(height: 14),
               TextFormField(
@@ -206,6 +231,7 @@ class _NouvelleFermePageState extends ConsumerState<NouvelleFermePage> {
         title: const Text('Récapitulatif'),
         isActive: _etape >= 3,
         content: _Recapitulatif(
+          logo: _logo,
           nom: _nom.text.trim(),
           localite: _localite.text.trim(),
           batiments: _batiments.where((b) => b.nom.trim().isNotEmpty).toList(),
@@ -215,43 +241,85 @@ class _NouvelleFermePageState extends ConsumerState<NouvelleFermePage> {
       ),
     ];
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_ajoutOrganisation ? 'Ajouter une ferme' : 'Créer ma ferme'),
-        leading: IconButton(
-          tooltip: 'Retour',
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.canPop() ? context.pop() : context.go('/fermes'),
-        ),
-      ),
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
-          child: Stepper(
-            currentStep: _etape,
-            onStepTapped: (i) {
-              if (i <= _etape || _formulaireFerme.currentState?.validate() == true) setState(() => _etape = i);
-            },
-            onStepContinue: _etape == 3 ? (_enCours ? null : _creer) : _suivant,
-            onStepCancel: _etape == 0 ? null : () => setState(() => _etape--),
-            controlsBuilder: (context, details) => Padding(
-              padding: const EdgeInsets.only(top: 16),
-              child: Row(children: [
-                FilledButton(
-                  onPressed: details.onStepContinue,
-                  child: _enCours
-                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                      : Text(_etape == 3 ? (_ajoutOrganisation ? 'Créer la ferme' : 'Créer et envoyer pour validation') : 'Continuer'),
-                ),
-                const SizedBox(width: 8),
-                if (details.onStepCancel != null) TextButton(onPressed: details.onStepCancel, child: const Text('Retour')),
-              ]),
-            ),
-            steps: etapes,
+    final stepper = Stepper(
+      currentStep: _etape,
+      onStepTapped: (i) {
+        if (i <= _etape || _formulaireFerme.currentState?.validate() == true) setState(() => _etape = i);
+      },
+      onStepContinue: _etape == 3 ? (_enCours ? null : _creer) : _suivant,
+      onStepCancel: _etape == 0 ? null : () => setState(() => _etape--),
+      controlsBuilder: (context, details) => Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: Row(children: [
+          FilledButton(
+            onPressed: details.onStepContinue,
+            child: _enCours
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : Text(_etape == 3 ? (_ajoutOrganisation ? 'Créer la ferme' : 'Créer et envoyer pour validation') : 'Continuer'),
           ),
-        ),
+          const SizedBox(width: 8),
+          if (details.onStepCancel != null) TextButton(onPressed: details.onStepCancel, child: const Text('Retour')),
+        ]),
       ),
+      steps: etapes,
+    );
+    final titre = _ajoutOrganisation ? 'Ajouter une ferme' : 'Créer ma ferme';
+    void retour() => context.canPop() ? context.pop() : context.go('/fermes');
+
+    return Scaffold(
+      body: LayoutBuilder(builder: (context, c) {
+        // Grand écran : même mise en page que « Créer un compte » (photo de la grange à gauche)
+        if (c.maxWidth >= 1000) {
+          return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Expanded(
+              flex: 46,
+              child: Padding(padding: EdgeInsets.fromLTRB(24, 24, 0, 24), child: PanneauInscription(rejoindre: false)),
+            ),
+            Expanded(
+              flex: 54,
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 680),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(36, 34, 36, 4),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: retour,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              const Icon(Icons.arrow_back, size: 22),
+                              const SizedBox(width: 12),
+                              Text(titre, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500)),
+                            ]),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(child: stepper),
+                  ]),
+                ),
+              ),
+            ),
+          ]);
+        }
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          AppBar(
+            title: Text(titre),
+            leading: IconButton(tooltip: 'Retour', icon: const Icon(Icons.arrow_back), onPressed: retour),
+          ),
+          Expanded(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760), child: stepper),
+            ),
+          ),
+        ]);
+      }),
     );
   }
 
@@ -459,6 +527,7 @@ class _EditeurCouleur extends ConsumerWidget {
 
 class _Recapitulatif extends ConsumerWidget {
   const _Recapitulatif({
+    this.logo,
     required this.nom,
     required this.localite,
     required this.batiments,
@@ -466,6 +535,7 @@ class _Recapitulatif extends ConsumerWidget {
     required this.ajoutOrganisation,
   });
 
+  final LogoChoisi? logo;
   final String nom;
   final String localite;
   final List<BatimentDemarrage> batiments;
@@ -482,7 +552,14 @@ class _Recapitulatif extends ConsumerWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       CarteVerre(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(localite.isEmpty ? nom : '$nom · $localite', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          Row(children: [
+            LogoFerme(nom: nom, octets: logo, taille: 48),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(localite.isEmpty ? nom : '$nom · $localite',
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+            ),
+          ]),
           const SizedBox(height: 8),
           if (batiments.isEmpty) Text('Aucun bâtiment pour l\'instant.', style: style),
           for (final b in batiments)

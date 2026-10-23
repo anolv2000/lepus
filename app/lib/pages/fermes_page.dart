@@ -13,6 +13,7 @@ import '../data/regroupement.dart';
 import '../widgets/choix_ferme.dart';
 import '../widgets/etats.dart';
 import '../widgets/lepus_ui.dart';
+import '../widgets/logo_ferme.dart';
 
 final _date = DateFormat('d MMM yyyy', 'fr_FR');
 
@@ -93,6 +94,7 @@ class _FermesPageState extends ConsumerState<FermesPage> {
                         for (final f in actives)
                           LigneV2(
                           icone: Icons.agriculture,
+                          image: imageLogo(ref, f.ferme.logo),
                           titre: f.ferme.nom,
                           sousTitre: [f.ferme.localite, f.ferme.libelleRole].whereType<String>().join(' · '),
                           trailing: const Icon(Icons.chevron_right),
@@ -106,6 +108,7 @@ class _FermesPageState extends ConsumerState<FermesPage> {
                         for (final f in enAttente)
                           LigneV2(
                           icone: f.statut == 'refusee' ? Icons.block : Icons.hourglass_top,
+                          image: imageLogo(ref, f.ferme.logo),
                           couleur: couleurV2(context, f.statut == 'refusee' ? TonV2.rouge : TonV2.terre),
                           titre: f.ferme.nom,
                           sousTitre: f.statut == 'refusee'
@@ -318,8 +321,14 @@ class _FermesAValider extends ConsumerWidget {
                   marge: const EdgeInsets.only(bottom: 10),
                   surbrillance: true,
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(f.localite == null ? f.nom : '${f.nom} · ${f.localite}',
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                    Row(children: [
+                      LogoFerme(nom: f.nom, chemin: f.logo, taille: 40),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(f.localite == null ? f.nom : '${f.nom} · ${f.localite}',
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                      ),
+                    ]),
                     const SizedBox(height: 4),
                     Text(
                       [

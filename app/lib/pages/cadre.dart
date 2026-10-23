@@ -12,6 +12,7 @@ import '../data/modeles.dart';
 import '../data/regroupement.dart';
 import '../widgets/etats.dart';
 import '../widgets/lepus_ui.dart';
+import '../widgets/logo_ferme.dart';
 import '../widgets/menu_lepus.dart';
 
 /// Largeur maximale du contenu (laptop, desktop), comme les maquettes.
@@ -404,6 +405,8 @@ class _Bandeau extends StatelessWidget {
             child: Padding(
               padding: EdgeInsets.symmetric(horizontal: marge),
               child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                LogoFerme(nom: ferme.nom, chemin: ferme.logo, taille: 30),
+                const SizedBox(width: 10),
                 Flexible(
                   child: Text('${ferme.nom} · ${ferme.libelleRole}',
                       overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: t.texteDoux)),

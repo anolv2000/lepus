@@ -1,4 +1,6 @@
-// Comptes et fermes : inscription, demandes d'adhésion, validation des fermes par LEPUS.
+// Comptes et fermes : inscription, demandes d'adhésion, validation des fermes par LEPUS, logo.
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -24,10 +26,11 @@ DateTime? _date(Object? v) => v == null ? null : DateTime.parse(v as String).toL
 
 /// Ferme proposée à l'inscription (nom et localité seulement).
 class FermeInscription {
-  const FermeInscription({required this.id, required this.nom, this.localite});
+  const FermeInscription({required this.id, required this.nom, this.localite, this.logo});
   final String id;
   final String nom;
   final String? localite;
+  final String? logo;
 
   String get libelle => localite == null || localite!.isEmpty ? nom : '$nom · $localite';
 }
@@ -78,6 +81,7 @@ class MonCompte {
                 nom: f['nom'] as String,
                 localite: f['localite'] as String?,
                 role: f['role'] as String,
+                logo: f['logo'] as String?,
               ),
               statut: f['statut'] as String,
               organisationId: f['organisation_id'] as String,
@@ -151,6 +155,7 @@ class FermeAValider {
     required this.creeLe,
     required this.batiments,
     required this.cages,
+    this.logo,
   });
   final String id;
   final String nom;
@@ -162,6 +167,7 @@ class FermeAValider {
   final DateTime creeLe;
   final int batiments;
   final int cages;
+  final String? logo;
 
   factory FermeAValider.depuisJson(Map<String, dynamic> f) => FermeAValider(
         id: f['id'] as String,
@@ -174,6 +180,7 @@ class FermeAValider {
         creeLe: _date(f['cree_le'])!,
         batiments: (f['batiments'] as num?)?.toInt() ?? 0,
         cages: (f['cages'] as num?)?.toInt() ?? 0,
+        logo: f['logo'] as String?,
       );
 }
 
@@ -186,7 +193,8 @@ final fermesInscriptionProvider = FutureProvider.autoDispose<List<FermeInscripti
   final lignes = await ref.watch(supabaseProvider).rpc('rpc_fermes_inscription') as List;
   return [
     for (final l in lignes.cast<Map<String, dynamic>>())
-      FermeInscription(id: l['id'] as String, nom: l['nom'] as String, localite: l['localite'] as String?),
+      FermeInscription(
+          id: l['id'] as String, nom: l['nom'] as String, localite: l['localite'] as String?, logo: l['logo'] as String?),
   ];
 });
 
@@ -326,4 +334,37 @@ Future<FermeCreee> creerFermeDemarrage(
   });
   final m = Map<String, dynamic>.from(r as Map);
   return (fermeId: m['ferme_id'] as String, statut: m['statut'] as String, code: m['code'] as String);
+}
+
+// ---------------------------------------------------------------------
+// Logo de la ferme (stockage « logos », lecture publique)
+// ---------------------------------------------------------------------
+
+/// Image choisie sur l'appareil, pas encore déposée.
+class LogoChoisi {
+  const LogoChoisi({required this.octets, required this.mime});
+  final Uint8List octets;
+  final String mime; // image/png, image/jpeg ou image/webp
+
+  String get extension => switch (mime) { 'image/png' => 'png', 'image/webp' => 'webp', _ => 'jpg' };
+}
+
+/// Logo choisi à l'inscription (« Je crée ma ferme ») : repris par l'assistant de création.
+LogoChoisi? logoEnAttente;
+
+/// Adresse publique d'un logo (null si la ferme n'en a pas).
+String? urlLogo(SupabaseClient c, String? chemin) =>
+    chemin == null || chemin.isEmpty ? null : c.storage.from('logos').getPublicUrl(chemin);
+
+/// Dépose le logo puis l'enregistre sur la ferme ; renvoie son chemin.
+/// Un nouveau nom à chaque dépôt : les appareils ne gardent pas l'ancienne image en cache.
+Future<String> deposerLogo(SupabaseClient c, {required String fermeId, required LogoChoisi logo}) async {
+  final chemin = '$fermeId/logo-${DateTime.now().millisecondsSinceEpoch}.${logo.extension}';
+  await c.storage.from('logos').uploadBinary(chemin, logo.octets, fileOptions: FileOptions(contentType: logo.mime, upsert: true));
+  await c.rpc('rpc_definir_logo_ferme', params: {'p_operation_id': nouvelleOperation(), 'p_ferme_id': fermeId, 'p_chemin': chemin});
+  return chemin;
+}
+
+Future<void> retirerLogo(SupabaseClient c, {required String fermeId}) async {
+  await c.rpc('rpc_definir_logo_ferme', params: {'p_operation_id': nouvelleOperation(), 'p_ferme_id': fermeId, 'p_chemin': null});
 }

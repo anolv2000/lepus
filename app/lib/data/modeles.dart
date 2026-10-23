@@ -2,12 +2,15 @@
 
 /// Une ferme dont l'utilisateur est membre, avec son rôle.
 class MaFerme {
-  const MaFerme({required this.id, required this.nom, this.localite, required this.role});
+  const MaFerme({required this.id, required this.nom, this.localite, required this.role, this.logo});
 
   final String id;
   final String nom;
   final String? localite;
   final String role;
+
+  /// Chemin du logo dans le stockage « logos » (null : pas de logo).
+  final String? logo;
 
   /// Ligne de « membres_ferme » avec la ferme jointe : {role, fermes: {id, nom, localite}}.
   factory MaFerme.depuisMembre(Map<String, dynamic> m) {

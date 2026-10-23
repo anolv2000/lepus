@@ -16,6 +16,7 @@ import '../widgets/defilant.dart';
 import '../widgets/demandes_adhesion.dart';
 import '../widgets/formulaires_reproduction.dart';
 import '../widgets/lepus_ui.dart';
+import '../widgets/logo_ferme.dart';
 
 List<T> _donnees<T>(AsyncValue<List<T>> v) => v.maybeWhen(data: (l) => l, orElse: () => <T>[]);
 
@@ -188,6 +189,10 @@ class _OngletFerme extends ConsumerWidget {
           onTap: () => _ouvrir(context, _FormulaireFerme(ferme: ferme)),
         ),
       ),
+      if (peutGererComptes(ferme.role)) ...[
+        const SizedBox(height: 10),
+        CarteLogoFerme(ferme: ferme),
+      ],
       if (peutGererComptes(ferme.role)) ...[
         const _Titre('Code de la ferme'),
         CodeFermeCarte(ferme: ferme),

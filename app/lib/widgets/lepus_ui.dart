@@ -840,6 +840,7 @@ class LigneV2 extends StatelessWidget {
     this.couleurAlerte,
     this.trailing,
     this.onTap,
+    this.image,
   });
 
   final String titre;
@@ -853,6 +854,9 @@ class LigneV2 extends StatelessWidget {
   final Color? couleurAlerte;
   final Widget? trailing;
   final VoidCallback? onTap;
+
+  /// Image ronde à la place de l'icône (ex. logo d'une ferme) ; l'icône reste affichée si l'image échoue.
+  final ImageProvider? image;
 
   @override
   Widget build(BuildContext context) {
@@ -870,9 +874,18 @@ class LigneV2 extends StatelessWidget {
             height: 42,
             alignment: Alignment.center,
             decoration: BoxDecoration(shape: BoxShape.circle, color: c.withValues(alpha: context.estSombre ? 0.18 : 0.12)),
-            child: texteBulle != null
-                ? Text(texteBulle!, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: c))
-                : Icon(icone ?? Icons.circle_outlined, size: 19, color: c),
+            clipBehavior: image != null ? Clip.antiAlias : Clip.none,
+            child: image != null
+                ? Image(
+                    image: image!,
+                    width: 42,
+                    height: 42,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => Icon(icone ?? Icons.circle_outlined, size: 19, color: c),
+                  )
+                : texteBulle != null
+                    ? Text(texteBulle!, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: c))
+                    : Icon(icone ?? Icons.circle_outlined, size: 19, color: c),
           ),
           const SizedBox(width: 12),
           Expanded(
