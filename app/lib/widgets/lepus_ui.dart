@@ -71,56 +71,24 @@ class LogoLepus extends StatelessWidget {
       label: 'LEPUS',
       excludeSemantics: true,
       child: Padding(
-        padding: EdgeInsets.only(right: sombre ? taille * 0.42 : 0),
+        padding: EdgeInsets.zero,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.baseline,
           textBaseline: TextBaseline.alphabetic,
           children: [
             Text('Lepu', style: style),
-            Stack(clipBehavior: Clip.none, children: [
-              Text('S',
-                  style: style.copyWith(
-                    color: couleurS,
-                    shadows: sombre ? [Shadow(color: orLepus.withValues(alpha: 0.6), blurRadius: taille * 0.45)] : null,
-                  )),
-              if (sombre)
-                Positioned(
-                  right: -taille * 0.39,
-                  bottom: -taille * 0.02,
-                  child: CustomPaint(size: Size(taille * 0.58, taille * 0.39), painter: _Virgule(couleurS)),
-                ),
-            ]),
+            // S doré, sans queue, dans les deux thèmes (léger halo en sombre)
+            Text('S',
+                style: style.copyWith(
+                  color: couleurS,
+                  shadows: sombre ? [Shadow(color: orLepus.withValues(alpha: 0.6), blurRadius: taille * 0.45)] : null,
+                )),
           ],
         ),
       ),
     );
   }
-}
-
-class _Virgule extends CustomPainter {
-  _Virgule(this.couleur);
-  final Color couleur;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // Tracé de la maquette (boîte 18 × 12) : M1 2 C6 10, 12 11, 17 5
-    final sx = size.width / 18, sy = size.height / 12;
-    final chemin = Path()
-      ..moveTo(1 * sx, 2 * sy)
-      ..cubicTo(6 * sx, 10 * sy, 12 * sx, 11 * sy, 17 * sx, 5 * sy);
-    canvas.drawPath(
-      chemin,
-      Paint()
-        ..color = couleur
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2 * sx
-        ..strokeCap = StrokeCap.round,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_Virgule ancien) => ancien.couleur != couleur;
 }
 
 // ---------------------------------------------------------------------

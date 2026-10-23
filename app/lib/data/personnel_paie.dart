@@ -422,6 +422,22 @@ Future<Map<String, dynamic>> enregistrerPersonnel(SupabaseClient c,
         {required String operationId, required String fermeId, required Map<String, dynamic> fiche}) async =>
     _map(await c.rpc('rpc_enregistrer_personnel', params: {'p_operation_id': operationId, 'p_ferme_id': fermeId, 'p_fiche': fiche}));
 
+/// Supprime une fiche saisie par erreur (annulée, jamais effacée). Refusé si la personne
+/// a un historique (paie, avances, soins…) : il faut alors enregistrer son départ.
+Future<Map<String, dynamic>> supprimerPersonnel(SupabaseClient c,
+        {required String operationId,
+        required String fermeId,
+        required String personnelId,
+        required String motif,
+        bool retirerAcces = false}) async =>
+    _map(await c.rpc('rpc_supprimer_personnel', params: {
+      'p_operation_id': operationId,
+      'p_ferme_id': fermeId,
+      'p_personnel_id': personnelId,
+      'p_motif': motif,
+      'p_retirer_acces': retirerAcces,
+    }));
+
 Future<Map<String, dynamic>> enregistrerAvance(SupabaseClient c,
         {required String operationId,
         required String fermeId,

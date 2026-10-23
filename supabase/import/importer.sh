@@ -3,20 +3,46 @@
 # LEPUS 2 — Reprise de l'historique Google Sheets (phase 2, étape 4)
 # Enchaîne : données brutes (10) → décisions (20) → reprise (30) → contrôle (40)
 #
-# Usage (depuis le dossier du dépôt, base locale démarrée et VIDE) :
+# Base locale (essai, base VIDE) :
 #   supabase db reset
 #   ./supabase/import/importer.sh
 #
-# Par sécurité, le script refuse toute base autre que la base locale.
+# Base de PRODUCTION (une seule fois, le jour de la bascule) :
+#   ./supabase/import/importer.sh --production "postgresql://postgres.<ref>@<serveur>.pooler.supabase.com:5432/postgres"
+#   Chaîne « Session pooler » (Supabase › Connect › Direct) SANS le mot de passe :
+#   le script le demande sans l'afficher. Une confirmation est demandée.
 # =====================================================================
 set -euo pipefail
 cd "$(dirname "$0")"
 
-DB="${1:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}"
-case "$DB" in
-  *@127.0.0.1:*|*@localhost:*) ;;
-  *) echo "Refus : ce script ne s'exécute que sur la base locale (127.0.0.1)."; exit 1 ;;
-esac
+if [ "${1:-}" = "--production" ]; then
+  DB="${2:-}"
+  if [ -z "$DB" ]; then echo "Indiquez la chaîne de connexion : --production \"postgresql://…\""; exit 1; fi
+  case "$DB" in
+    *@127.0.0.1:*|*@localhost:*) echo "Ceci est la base locale : lancez le script sans --production."; exit 1 ;;
+  esac
+  hote=$(printf '%s' "$DB" | sed -E 's#^.*@([^/:@]+).*$#\1#')
+  utilisateur=$(printf '%s' "$DB" | sed -E 's#^postgres(ql)?://([^:@]+).*$#\2#')
+  case "$DB" in
+    *://*:*@*)
+      echo "Retirez le mot de passe de la chaîne : postgresql://$utilisateur@$hote:5432/postgres"
+      echo "(le script le demande ensuite, sans l'afficher)."
+      exit 1 ;;
+  esac
+  read -r -s -p "Mot de passe de la base (rien ne s'affiche) : " PGPASSWORD; echo
+  export PGPASSWORD
+  echo "ATTENTION : reprise sur la base EN LIGNE ($hote)."
+  echo "Elle ne se fait qu'une fois ; le compte du propriétaire doit déjà exister dans cette base."
+  read -r -p "Tapez BASCULE pour continuer : " reponse
+  if [ "$reponse" != "BASCULE" ]; then echo "Annulé."; exit 1; fi
+  psql "$DB" -q -c "select 1" >/dev/null || { echo "Connexion impossible : vérifiez la chaîne et le mot de passe."; exit 1; }
+else
+  DB="${1:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}"
+  case "$DB" in
+    *@127.0.0.1:*|*@localhost:*) ;;
+    *) echo "Refus : sans --production, ce script ne s'exécute que sur la base locale (127.0.0.1)."; exit 1 ;;
+  esac
+fi
 
 if [ ! -f donnees/10_donnees_sheets.sql ]; then
   echo "Fichier manquant : supabase/import/donnees/10_donnees_sheets.sql"

@@ -37,6 +37,80 @@ class PersonnelPage extends ConsumerStatefulWidget {
 class _PersonnelPageState extends ConsumerState<PersonnelPage> {
   String _vue = 'personnel';
 
+  /// Supprimer une fiche : motif obligatoire ; si la personne a un compte, son accès peut être retiré.
+  /// Une fiche avec un historique ne se supprime pas : on propose d'enregistrer son départ.
+  Future<void> _supprimer(BuildContext context, String fermeId, FichePersonnel f) async {
+    final motif = TextEditingController();
+    var retirerAcces = f.compteRelie;
+    final confirme = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, majDialogue) => AlertDialog(
+          title: Text('Supprimer la fiche de ${f.nomComplet} ?'),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('À utiliser pour une fiche saisie par erreur. Si la personne a quitté la ferme, '
+                'enregistrez plutôt son départ (Modifier › date de fin) : son historique reste juste.'),
+            const SizedBox(height: 14),
+            TextField(
+              controller: motif,
+              autofocus: true,
+              decoration: const InputDecoration(labelText: 'Motif', hintText: 'ex. Saisie en double'),
+            ),
+            if (f.compteRelie)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: retirerAcces,
+                onChanged: (v) => majDialogue(() => retirerAcces = v ?? false),
+                title: const Text('Retirer aussi son accès à l\'application'),
+              ),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: couleurV2(context, TonV2.rouge)),
+              onPressed: () {
+                if (motif.text.trim().isEmpty) return;
+                Navigator.pop(context, true);
+              },
+              child: const Text('Supprimer'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirme != true || !context.mounted) return;
+    try {
+      await supprimerPersonnel(ref.read(supabaseProvider),
+          operationId: nouvelleOperation(),
+          fermeId: fermeId,
+          personnelId: f.id,
+          motif: motif.text.trim(),
+          retirerAcces: retirerAcces);
+      rafraichirPersonnel(ref, fermeId);
+      if (context.mounted) afficherMessage(context, 'Fiche de ${f.nomComplet} supprimée.');
+    } catch (e) {
+      if (!context.mounted) return;
+      final texte = messageLisible(e);
+      if (texte.contains('historique')) {
+        // Fiche utilisée : on propose directement d'enregistrer le départ
+        final depart = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Suppression impossible'),
+            content: Text(texte),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Fermer')),
+              FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Enregistrer son départ')),
+            ],
+          ),
+        );
+        if (depart == true && context.mounted) await ouvrirFichePersonnel(context, fiche: f);
+      } else {
+        afficherMessage(context, texte, erreur: true);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final ferme = ref.watch(sessionProvider).ferme;
@@ -108,7 +182,28 @@ class _PersonnelPageState extends ConsumerState<PersonnelPage> {
                         if (f.salaire != null) montantTexte(f.salaire!),
                         if (!f.actif) 'parti(e) le ${dateFr(f.dateFin)}',
                       ].join(' · ')),
-                      trailing: f.compteRelie ? const Tooltip(message: 'Relié à un compte de l\'application', child: Icon(Icons.link)) : null,
+                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                        if (f.compteRelie) const Tooltip(message: 'Relié à un compte de l\'application', child: Icon(Icons.link)),
+                        if (modifiable)
+                          PopupMenuButton<String>(
+                            tooltip: 'Actions',
+                            onSelected: (choix) => switch (choix) {
+                              'modifier' => ouvrirFichePersonnel(context, fiche: f),
+                              _ => _supprimer(context, ferme.id, f),
+                            },
+                            itemBuilder: (_) => [
+                              const PopupMenuItem(value: 'modifier', child: ListTile(leading: Icon(Icons.edit_outlined), title: Text('Modifier'))),
+                              if (peutGererPersonnel(role))
+                                PopupMenuItem(
+                                  value: 'supprimer',
+                                  child: ListTile(
+                                    leading: Icon(Icons.delete_outline, color: couleurV2(context, TonV2.rouge)),
+                                    title: Text('Supprimer', style: TextStyle(color: couleurV2(context, TonV2.rouge))),
+                                  ),
+                                ),
+                            ],
+                          ),
+                      ]),
                       onTap: modifiable ? () => ouvrirFichePersonnel(context, fiche: f) : null,
                     ),
                   ),

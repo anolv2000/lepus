@@ -42,7 +42,17 @@ begin
   end if;
 end $$;
 
--- Le propriétaire, s'il a déjà un compte LEPUS
+-- Le propriétaire, s'il a déjà un compte LEPUS (profil créé à partir du compte au besoin)
+insert into public.profils (id, nom, prenom, telephone, email)
+select u.id,
+       coalesce(nullif(btrim(u.raw_user_meta_data ->> 'nom'), ''), 'À compléter'),
+       coalesce(nullif(btrim(u.raw_user_meta_data ->> 'prenom'), ''), 'À compléter'),
+       nullif(btrim(u.raw_user_meta_data ->> 'telephone'), ''),
+       lower(u.email)
+from auth.users u
+where lower(u.email) = lower(import.decision('email_proprietaire'))
+on conflict (id) do nothing;
+
 insert into public.membres_ferme (ferme_id, profil_id, role)
 select ctx.ferme_id, p.id, 'proprietaire'
 from ctx join public.profils p on lower(p.email) = lower(import.decision('email_proprietaire'))
@@ -185,7 +195,7 @@ select ctx.ferme_id, t.date_entree,
 from t_animal t cross join ctx;
 
 -- ---------------------------------------------------------------------
--- 5. Saillies (question 11 : doublons annulés, jamais supprimés)
+-- 5. Saillies (question 11 : doublons ; question 6 : saillies exclues)
 -- ---------------------------------------------------------------------
 create temp table t_saillie on commit drop as
 select s.*, gen_random_uuid() as id,
@@ -203,6 +213,12 @@ left join liste lr on lr.liste = 'resultat_palpation' and lr.libelle = s.resulta
 where s.id_saillie is not null
 window w as (partition by upper(replace(s.id_femelle, ' ', '')), upper(replace(s.id_male, ' ', '')), s.date_saillie
              order by (s.date_misebas_reelle is null), s._ligne);
+
+-- Décisions du 23/10/2026 : doublons supprimés (non repris), saillies exclues (question 6).
+-- Leurs portées ne sont pas reprises non plus (une portée est toujours liée à sa saillie).
+delete from t_saillie
+where (rang > 1 and import.decision('q11_saillies_doublons') = 'supprimer')
+   or id_saillie in (select e.id_saillie from import.saillies_exclues e);
 
 do $$
 declare v text;
@@ -340,6 +356,61 @@ where p.id = l.portee_origine_id and p.statut = 'allaitement'
   and public.f_effectif('portee', p.id, l.d_constitution) = 0;
 
 -- ---------------------------------------------------------------------
+-- 8b. Question 3 (23/10/2026) : les portées sont sevrées à 4 semaines, mais
+--     le sevrage n'était pas saisi dans Sheets. Chaque portée encore sous la
+--     mère qui a atteint l'âge de sevrage à la date de reprise est sevrée à
+--     cet âge, vers un lot créé pour la reprise (un par vague de sevrage :
+--     sevrages à moins de 3 jours d'écart ; ou un seul lot). Le comptage physique de bascule corrigera les effectifs.
+-- ---------------------------------------------------------------------
+create temp table t_sevrage on commit drop as
+select p.id as portee_id, p.code, p.date_naissance,
+       p.date_naissance + import.decision('q3_age_sevrage_jours')::int as d_sevrage,
+       public.f_effectif('portee', p.id, p.date_naissance + import.decision('q3_age_sevrage_jours')::int) as effectif
+from public.portees p cross join ctx
+where p.ferme_id = ctx.ferme_id and p.statut = 'allaitement' and p.annule_le is null
+  and p.date_naissance + import.decision('q3_age_sevrage_jours')::int <= ctx.date_reprise;
+
+-- Vagues de sevrage : une nouvelle vague dès que 3 jours ou plus séparent deux sevrages
+create temp table t_vague on commit drop as
+select x.portee_id,
+       case when import.decision('q3_regroupement') = 'unique' then 1
+            else sum(x.nouvelle) over (order by x.d_sevrage, x.code) end as groupe
+from (select s.portee_id, s.d_sevrage, s.code,
+             case when s.d_sevrage - lag(s.d_sevrage) over (order by s.d_sevrage, s.code) <= 2 then 0 else 1 end as nouvelle
+      from t_sevrage s where s.effectif > 0) x;
+
+create temp table t_lot_sevrage on commit drop as
+select g.groupe, gen_random_uuid() as lot_id, g.d_constitution, g.nb_portees, g.lapereaux,
+       lpad((coalesce((select max(l.code::int) from public.lots l cross join ctx
+                       where l.ferme_id = ctx.ferme_id and l.code ~ '^[0-9]+$'), 0)
+             + row_number() over (order by g.groupe))::text, 3, '0') as code
+from (select v.groupe, min(s.d_sevrage) as d_constitution, count(*) as nb_portees, sum(s.effectif) as lapereaux
+      from t_sevrage s join t_vague v on v.portee_id = s.portee_id group by v.groupe) g;
+
+insert into public.lots (id, ferme_id, code, date_constitution, race_id, objectif, observations, ancien_id)
+select l.lot_id, ctx.ferme_id, l.code, l.d_constitution, null, 'engraissement',
+       format('Lot créé à la reprise Sheets : sevrage non saisi de %s portée(s), %s lapereaux, à %s jours (question 3). '
+              'Effectif à confirmer au comptage physique.', l.nb_portees, l.lapereaux, import.decision('q3_age_sevrage_jours')),
+       'REPRISE-SEVRAGE-' || l.code
+from t_lot_sevrage l cross join ctx;
+
+insert into public.mouvements_effectif (ferme_id, date_mouvement, type, quantite, source_portee_id, dest_lot_id,
+                                        motif, observations)
+select ctx.ferme_id, s.d_sevrage, 'sevrage', s.effectif, s.portee_id, l.lot_id,
+       'Sevrage à ' || import.decision('q3_age_sevrage_jours') || ' jours non saisi dans Sheets (question 3)',
+       'Reprise Sheets'
+from t_sevrage s
+cross join ctx
+join t_vague v on v.portee_id = s.portee_id
+join t_lot_sevrage l on l.groupe = v.groupe
+where s.effectif > 0;
+
+update public.portees p
+set statut = 'sevree', date_sevrage = s.d_sevrage
+from t_sevrage s
+where p.id = s.portee_id and public.f_effectif('portee', p.id, s.d_sevrage) = 0;
+
+-- ---------------------------------------------------------------------
 -- 9. Pesées individuelles (06_Croissance)
 -- ---------------------------------------------------------------------
 insert into public.pesees (ferme_id, animal_id, date_pesee, nb_individus, poids_total_kg, age_jours, observations, ancien_id)
@@ -352,25 +423,27 @@ where w.type = 'Reproducteur' and w.poids_kg::numeric > 0;
 
 -- ---------------------------------------------------------------------
 -- 10. Mortalités (09_Mortalites)
---     Lot introuvable ou constitué après le décès → lot de la question 1.
+--     Question 1 (23/10/2026) : les mortalités listées dans q1_mortalites_ignorees ne sont pas reprises.
 -- ---------------------------------------------------------------------
 create temp table t_mort on commit drop as
 select m.*, gen_random_uuid() as mortalite_id, m.date_deces::date as d_deces, m.quantite::int as qte,
        lc.code as cause_code,
-       coalesce(lv.id, lq.id) as lot_id, coalesce(lv.code, lq.code) as lot_code, (lv.id is null) as lot_substitue
+       lv.id as lot_id, lv.code as lot_code, false as lot_substitue
 from import.v1_09_mortalites m
 cross join ctx
 left join liste lc on lc.liste = 'cause_mortalite' and lc.libelle = m.cause_presumee
 left join public.lots lv on lv.ferme_id = ctx.ferme_id and lv.code = m.id_animal_ou_lot
                         and lv.date_constitution <= m.date_deces::date
-left join public.lots lq on lq.ferme_id = ctx.ferme_id and lq.code = import.decision('q1_lot_mort_001')
-where m.id_mortalite is not null and m.type_sujet = 'Lot engraissement';
+where m.id_mortalite is not null and m.type_sujet = 'Lot engraissement'
+  -- Question 1 (23/10/2026) : mortalités ignorées
+  and m.id_mortalite <> all (string_to_array(replace(coalesce(import.decision('q1_mortalites_ignorees'), ''), ' ', ''), ','));
 
 do $$
 declare v text;
 begin
   select string_agg(id_mortalite, ', ') into v from import.v1_09_mortalites
-  where id_mortalite is not null and type_sujet <> 'Lot engraissement';
+  where id_mortalite is not null and type_sujet <> 'Lot engraissement'
+    and id_mortalite <> all (string_to_array(replace(coalesce(import.decision('q1_mortalites_ignorees'), ''), ' ', ''), ','));
   if v is not null then raise exception 'REPRISE: type de mortalité non prévu par la reprise : %', v; end if;
   select string_agg(id_mortalite, ', ') into v from t_mort where cause_code is null or lot_id is null;
   if v is not null then raise exception 'REPRISE: cause ou lot introuvable pour %', v; end if;
@@ -477,7 +550,9 @@ select m.*, gen_random_uuid() as mouvement_id, m.date::date as d_mvt, m.quantite
             when lower(m.observations) ~ 'soir' then 'soir' else 'journee' end as moment
 from import.v1_12_stocks_mouvements m
 left join import.correspondance_produits cp on cp.libelle_sheets = m.produit
-where m.id_mouvement is not null;
+where m.id_mouvement is not null
+  -- Question 13 (23/10/2026) : aucun mouvement repris, la ferme repart des entrées
+  and import.decision('q13_stock') = 'reprendre';
 
 do $$
 declare v text;
@@ -551,7 +626,9 @@ from import.v1_20_paie pa
 cross join ctx
 join public.personnel pe on pe.ferme_id = ctx.ferme_id and pe.ancien_id = pa.id_personnel
 left join liste lm on lm.liste = 'mode_paiement' and lm.libelle = pa.mode_paiement
-where pa.id_paie is not null;
+where pa.id_paie is not null
+  -- Question 10 (23/10/2026) : aucune paie reprise
+  and import.decision('q10_paie') = 'reprendre';
 
 insert into public.bulletins_paie (id, ferme_id, code, personnel_id, periode_debut, periode_fin, salaire_base,
                                    observations, ancien_id)

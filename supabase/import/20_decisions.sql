@@ -3,8 +3,8 @@
 -- Fichier 20 : DÉCISIONS DE REPRISE  ← le seul fichier à modifier
 --
 -- Toutes les interprétations des données Sheets sont rassemblées ici.
--- Les valeurs ci-dessous sont les choix PAR DÉFAUT proposés le 19/10/2026
--- (les 10 questions sur les données). Pour changer un choix : modifiez la
+-- Choix CONFIRMÉS par le propriétaire le 23/10/2026 (réponses aux questions
+-- de reprise, voir README.md). Pour changer un choix : modifiez la
 -- valeur, puis relancez la reprise sur une base vide (voir README.md).
 --
 -- Ce fichier ne touche qu'au schéma « import » (tables de travail), jamais
@@ -30,26 +30,46 @@ insert into import.decisions (cle, valeur, libelle) values
   ('ferme_localite', 'Tori-Bossito', 'Localité de la ferme'),
   ('email_proprietaire', 'anolv2000@gmail.com',
    'Si un compte LEPUS existe déjà avec cet e-mail, il devient propriétaire de la ferme'),
-  ('date_reprise', '2026-10-20',
+  ('date_reprise', '2026-10-23',
    'Date de bascule : date d''entrée par défaut d''un lapin acheté sans aucune activité connue'),
-  -- Question 1
-  ('q1_lot_mort_001', '001',
-   'Q1 — MORT-001 (2 morts le 19/08, lot « 004 » inexistant à cette date) : code du lot retenu'),
+  -- Question 1 (23/10/2026 : ignorer)
+  ('q1_mortalites_ignorees', 'MORT-001',
+   'Q1 — Mortalités NON reprises (liste séparée par des virgules) : MORT-001 visait le lot « 004 », inexistant à cette date'),
   -- Question 4
   ('q4_age_estime_mois', '4',
    'Q4 — Femelles achetées dont la date de naissance = date d''achat : âge estimé à l''achat, en mois'),
-  -- Question 6
+  -- Question 3 (23/10/2026 : portées sevrées 4 semaines après la naissance)
+  ('q3_age_sevrage_jours', '28',
+   'Q3 — Portées sans sevrage saisi : sevrées à cet âge (jours), si cet âge est atteint à la date de reprise'),
+  ('q3_regroupement', 'vague',
+   'Q3 — Lots créés pour ces sevrages : un lot par vague (sevrages à moins de 3 jours d''écart) ou un seul lot (unique)'),
+  -- Question 6 (23/10/2026 : SAI-5ed6f7bc supprimée, voir la table saillies_exclues)
   ('q6_motif_hors_fenetre', 'Durée de gestation hors fenêtre : date de saillie ou de mise bas à vérifier (reprise Sheets)',
    'Q6 — Motif de dérogation posé sur les portées nées hors de la fenêtre J+28–J+35 (ex. SAI-5ed6f7bc)'),
-  -- Question 8
+  -- Questions 8 et 13 (23/10/2026 : aucun mouvement de stock repris ; la ferme repart des entrées)
+  ('q13_stock', 'ne_pas_reprendre',
+   'Q13 — Mouvements de stock de Sheets (12_Stocks_Mouvements) : reprendre / ne_pas_reprendre'),
   ('q8_produit_mvt_114', 'GR',
-   'Q8 — Produit du mouvement MVT-114 (sortie de 2 kg sans produit) : GR = granulés reproducteurs, GE = engraissement'),
-  -- Question 10
+   'Q8 — Produit du mouvement MVT-114 (utilisé seulement si q13_stock = reprendre)'),
+  -- Question 10 (23/10/2026 : aucune paie reprise)
+  ('q10_paie', 'ne_pas_reprendre',
+   'Q10 — Bulletins et paiements de salaire de Sheets (20_Paie) : reprendre / ne_pas_reprendre'),
   ('q10_paie_creer_depenses', 'non',
-   'Q10 — Créer une dépense « personnel » pour chaque salaire de juin déjà payé (oui / non)'),
-  -- Point nouveau (V1_3)
-  ('q11_saillies_doublons', 'annuler',
-   'Q11 — Saillie saisie deux fois (même femelle, même mâle, même jour) : annuler le doublon (annuler / garder)');
+   'Q10 — Si la paie est reprise : créer une dépense « personnel » pour chaque salaire payé (oui / non)'),
+  -- Point nouveau (V1_3) — 23/10/2026 : le doublon est supprimé (non repris)
+  ('q11_saillies_doublons', 'supprimer',
+   'Q11 — Saillie saisie deux fois (même femelle, même mâle, même jour) : supprimer (non reprise) / annuler / garder');
+
+-- ---------------------------------------------------------------------
+-- Saillies non reprises (question 6, décision du 23/10/2026)
+-- Une portée est liée à sa saillie : la portée de la saillie exclue (et ses
+-- contrôles) n'est pas reprise non plus ; ses lapereaux seront retrouvés au
+-- comptage physique de bascule.
+-- ---------------------------------------------------------------------
+drop table if exists import.saillies_exclues;
+create table import.saillies_exclues (id_saillie text primary key, motif text not null);
+insert into import.saillies_exclues values
+  ('SAI-5ed6f7bc', 'Gestation de 19 jours (B-090, saillie du 25/08, mise bas du 13/09) : supprimée à la demande du propriétaire');
 
 create or replace function import.decision(p_cle text)
 returns text
@@ -125,10 +145,10 @@ create table import.correspondance_parents (
   note text
 );
 insert into import.correspondance_parents values
-  ('A037', 'J-A037', false, 'Seul A037 du cheptel (mâle, Jaune)'),
-  ('A082', 'J-A082', false, 'Seule A082 du cheptel (femelle, Jaune)'),
-  ('021',  'B-021',  false, 'Seul 021 du cheptel (mâle, Bleu)'),
-  ('A013', 'J-A013', false, 'Seul A013 du cheptel (mâle, Jaune)'),
+  ('A037', 'J-A037', true,  'Seul A037 du cheptel (mâle, Jaune) — confirmé le 23/10/2026'),
+  ('A082', 'J-A082', true,  'Seule A082 du cheptel (femelle, Jaune) — confirmé le 23/10/2026'),
+  ('021',  'B-021',  true,  'Seul 021 du cheptel (mâle, Bleu) — confirmé le 23/10/2026'),
+  ('A013', 'J-A013', true,  'Seul A013 du cheptel (mâle, Jaune) — confirmé le 23/10/2026'),
   ('A020', null,     false, 'Ambigu : J-020 ou B-020'),
   ('A090', null,     false, 'Ambigu : J-A090 ou B-090'),
   ('A008', null,     false, 'Ambigu : J-A008 ou B-008'),
@@ -201,7 +221,7 @@ insert into import.correspondance_depenses values
   ('DEP-016', 'aliments', 'charge', null, null, 'catégorie Sheets Aliments ; produit « Granulé » ambigu : pas de lien produit'),
   ('DEP-017', 'achat_animaux', 'investissement', null, null, 'achat de reproducteurs'),
   ('DEP-018', 'sante', 'charge', null, null, 'catégorie Sheets Vaccins/Santé'),
-  ('DEP-019', 'autres', 'charge', null, null, 'non classé : à vérifier'),
+  ('DEP-019', 'sante', 'charge', null, null, 'technicien vétérinaire (confirmé le 23/10/2026)'),
   ('DEP-020', 'materiel', 'charge', null, null, 'catégorie Sheets Équipement'),
   ('DEP-021', 'sante', 'charge', null, null, 'catégorie Sheets Vaccins/Santé'),
   ('DEP-022', 'sante', 'charge', null, null, 'catégorie Sheets Vaccins/Santé'),
@@ -222,8 +242,8 @@ insert into import.correspondance_depenses values
   ('DEP-037', 'materiel', 'charge', null, null, 'matériel et équipement'),
   ('DEP-038', 'achat_animaux', 'investissement', null, null, 'Question 9 : 200 000 du 11/07 classé achat d''animaux'),
   ('DEP-039', 'achat_animaux', 'investissement', null, null, 'achat de reproducteurs'),
-  ('DEP-040', 'autres', 'charge', null, null, 'non classé : à vérifier'),
-  ('DEP-041', 'autres', 'charge', null, null, 'non classé : à vérifier'),
+  ('DEP-040', 'materiel', 'charge', null, null, 'lanternes (confirmé le 23/10/2026)'),
+  ('DEP-041', 'entretien', 'charge', null, null, 'pétrole (confirmé le 23/10/2026)'),
   ('DEP-042', 'aliments', 'charge', 'GR', null, 'catégorie Sheets Aliments'),
   ('DEP-043', 'sante', 'charge', null, null, 'catégorie Sheets Vaccins/Santé'),
   ('DEP-044', 'aliments', 'charge', 'GR', null, 'catégorie Sheets Aliments'),

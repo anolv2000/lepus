@@ -50,11 +50,28 @@ python3 supabase/import/extraire_sheets.py ~/Downloads/Elevage_Lapins_Gestion_V1
 Puis relancer la reprise comme ci-dessus. Les nouvelles lignes de dépenses
 devront recevoir une catégorie dans `20_decisions.sql` (le script le signale).
 
+## Choix confirmés par le propriétaire (23/10/2026)
+
+| Question | Décision |
+|---|---|
+| 1. MORT-001 (lot « 004 » inexistant) | Ignorée (`q1_mortalites_ignorees`) |
+| 3. Portées sans sevrage saisi | Sevrées à 28 jours, vers des lots créés à la reprise (un par vague de sevrage) ; effectifs à confirmer au comptage |
+| 4. Femelles achetées | Âge estimé à 4 mois à l'achat |
+| 5. Parents écrits à la main | A037, A082, 021, A013 reliés ; les ambigus restent non reliés |
+| 6. SAI-5ed6f7bc (gestation de 19 jours) | Supprimée, avec sa portée (table `saillies_exclues`) |
+| 7. DEP-104 | 26 000 FCFA |
+| 9. DEP-038 | Achat d'animaux |
+| 8 et 13. Stock | Aucun mouvement repris : la ferme repart des entrées (stock de départ à zéro) |
+| 10. Paie | Aucun bulletin ni paiement repris |
+| 11. Saillie en double | Supprimée (non reprise) |
+| DEP-019 / 040 / 041 | Santé / Matériel / Entretien |
+| J-A082 (13/08) et A058 (29/08) | Mises bas réelles non saisies : à saisir dans l'application après la bascule |
+
 ## Règles appliquées
 
 - Chaque donnée reprise garde son identifiant Sheets dans `ancien_id` et la
   mention « Reprise Sheets » dans ses observations.
 - La reprise passe par les contraintes et déclencheurs de l'application, mais
   ne crée ni tâches ni alertes pour le passé.
-- Rien n'est supprimé : une saillie en double est **annulée** avec son motif.
+- Rien n'est supprimé dans la base : les lignes de Sheets écartées par décision (doublon, SAI-5ed6f7bc, MORT-001) ne sont simplement pas reprises.
 - La base en ligne `lepus-dev` n'est jamais touchée par ces scripts.

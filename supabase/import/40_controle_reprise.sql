@@ -20,9 +20,24 @@ begin
 end $$;
 
 create temp table ctx as
-select r.ferme_id, f.organisation_id
+select r.ferme_id, f.organisation_id, (r.decisions ->> 'date_reprise')::date as date_reprise_ctl
 from import.reprises r join public.fermes f on f.id = r.ferme_id
 order by r.id desc limit 1;
+
+-- Lignes de Sheets réellement reprises (décisions du 23/10/2026)
+create temp view s_saillies as
+select * from (
+  select s.*, row_number() over (partition by upper(replace(s.id_femelle, ' ', '')), upper(replace(s.id_male, ' ', '')), s.date_saillie
+                                 order by (s.date_misebas_reelle is null), s._ligne) as rang
+  from import.v1_05_reproduction s where s.id_saillie is not null) x
+where not (rang > 1 and import.decision('q11_saillies_doublons') = 'supprimer')
+  and id_saillie not in (select id_saillie from import.saillies_exclues);
+create temp view s_mortalites as
+select * from import.v1_09_mortalites
+where id_mortalite is not null
+  and id_mortalite <> all (string_to_array(replace(coalesce(import.decision('q1_mortalites_ignorees'), ''), ' ', ''), ','));
+create temp view s_suivi_portees as
+select c.* from import.v1_06a_suivi_portees c where c.id_suivi in (select recordid from s_saillies where date_misebas_reelle is not null);
 
 \o /dev/null
 select pg_temp.verifier((select count(*) from ctx) = 1, 'Une reprise a bien été faite');
@@ -54,19 +69,19 @@ select pg_temp.verifier(
 -- Saillies et mises bas
 select pg_temp.verifier(
   (select count(*) from public.saillies s join ctx using (ferme_id))
-  = (select count(*) from import.v1_05_reproduction where id_saillie is not null),
-  'Saillies : toutes les lignes de 05_Reproduction reprises (doublons compris, annulés)');
+  = (select count(*) from s_saillies),
+  'Saillies : lignes de 05_Reproduction reprises (doublon et SAI-5ed6f7bc exclus)');
 select pg_temp.verifier(
   (select count(*) from public.portees p join ctx using (ferme_id))
-  = (select count(*) from import.v1_05_reproduction where date_misebas_reelle is not null),
-  'Portées : une par mise bas réelle');
+  = (select count(*) from s_saillies where date_misebas_reelle is not null),
+  'Portées : une par mise bas réelle reprise');
 select pg_temp.verifier(
   (select sum(nes_vivants) from public.portees p join ctx using (ferme_id))
-  = (select sum(coalesce(nb_nes_vivants::int, 0)) from import.v1_05_reproduction where date_misebas_reelle is not null),
+  = (select sum(coalesce(nb_nes_vivants::int, 0)) from s_saillies where date_misebas_reelle is not null),
   'Nés vivants = Sheets');
 select pg_temp.verifier(
   (select sum(nes_morts) from public.portees p join ctx using (ferme_id))
-  = (select sum(coalesce(nb_nes_morts::int, 0)) from import.v1_05_reproduction where date_misebas_reelle is not null),
+  = (select sum(coalesce(nb_nes_morts::int, 0)) from s_saillies where date_misebas_reelle is not null),
   'Morts-nés = Sheets');
 select pg_temp.verifier(
   (select sum(entrees_naissance) from public.v_effectif_portee join ctx using (ferme_id))
@@ -75,21 +90,27 @@ select pg_temp.verifier(
 
 -- Lots
 select pg_temp.verifier(
-  (select count(*) from public.lots l join ctx using (ferme_id))
+  (select count(*) from public.lots l join ctx using (ferme_id) where l.ancien_id not like 'REPRISE-SEVRAGE-%')
   = (select count(*) from import.v1_07_lots_engraissement where id_lot is not null),
-  'Lots d''engraissement = Sheets');
+  'Lots d''engraissement = Sheets (plus les lots créés pour les sevrages non saisis)');
 select pg_temp.verifier(
   (select sum(entrees) from public.v_effectif_lot join ctx using (ferme_id))
-  = (select sum(effectif_initial::int) from import.v1_07_lots_engraissement where id_lot is not null),
-  'Effectif initial des lots = Sheets');
+  = (select sum(effectif_initial::int) from import.v1_07_lots_engraissement where id_lot is not null)
+    + (select coalesce(sum(m.quantite), 0) from public.mouvements_effectif m join ctx using (ferme_id)
+       join public.lots l on l.id = m.dest_lot_id where l.ancien_id like 'REPRISE-SEVRAGE-%'),
+  'Effectif initial des lots = Sheets + sevrages de reprise (question 3)');
+select pg_temp.verifier(
+  not exists (select 1 from public.v_effectif_portee ep join ctx using (ferme_id)
+              where ep.statut = 'allaitement'
+                and ep.date_naissance + import.decision('q3_age_sevrage_jours')::int <= ctx.date_reprise_ctl),
+  'Aucune portée de plus de 4 semaines encore sous la mère (question 3)');
 select pg_temp.verifier(
   (select sum(morts) from public.v_effectif_lot join ctx using (ferme_id))
-  = (select coalesce(sum(quantite::int), 0) from import.v1_09_mortalites where type_sujet = 'Lot engraissement'),
-  'Morts en lot = 09_Mortalites');
+  = (select coalesce(sum(quantite::int), 0) from s_mortalites where type_sujet = 'Lot engraissement'),
+  'Morts en lot = 09_Mortalites (MORT-001 ignorée)');
 select pg_temp.verifier(
   (select lapins_engraissement from public.v_effectifs_ferme join ctx using (ferme_id))
-  = (select sum(effectif_initial::int) from import.v1_07_lots_engraissement where id_lot is not null)
-    - (select coalesce(sum(quantite::int), 0) from import.v1_09_mortalites where type_sujet = 'Lot engraissement'),
+  = (select sum(entrees) - sum(morts) from public.v_effectif_lot join ctx using (ferme_id)),
   'Lapins en engraissement = entrées − morts');
 
 -- Effectifs jamais négatifs
@@ -101,11 +122,11 @@ select pg_temp.verifier(
 -- Contrôles et pesées
 select pg_temp.verifier(
   (select count(*) from public.controles_portees c join ctx using (ferme_id))
-  = (select count(*) from import.v1_06a_suivi_portees where id_suivi is not null),
+  = (select count(*) from s_suivi_portees where id_suivi is not null),
   'Contrôles de portée : un par ligne de 06a_Suivi_Portees');
 select pg_temp.verifier(
   (select count(*) from public.pesees p join ctx using (ferme_id))
-  = (select count(*) from import.v1_06a_suivi_portees where poids_total_kg::numeric > 0 and nb_vivants_controle::int > 0)
+  = (select count(*) from s_suivi_portees where poids_total_kg::numeric > 0 and nb_vivants_controle::int > 0)
     + (select count(*) from import.v1_06_croissance where poids_kg::numeric > 0),
   'Pesées : portées (06a) + reproducteurs (06)');
 
@@ -121,35 +142,18 @@ select pg_temp.verifier(
      where d.id_depense is not null),
   'Total des dépenses = Sheets + corrections décidées (question 7)');
 
--- Stocks
+-- Stocks et paie : non repris (questions 13 et 10, décisions du 23/10/2026)
 select pg_temp.verifier(
-  (select count(*) from public.mouvements_stock m join ctx using (ferme_id))
-  = (select count(*) from import.v1_12_stocks_mouvements where id_mouvement is not null),
-  'Mouvements de stock : un par ligne de 12_Stocks_Mouvements');
+  import.decision('q13_stock') = 'reprendre'
+  or (not exists (select 1 from public.mouvements_stock m join ctx using (ferme_id))
+      and not exists (select 1 from public.v_stock v join public.produits p on p.id = v.produit_id
+                      join ctx on ctx.ferme_id = p.ferme_id where v.quantite <> 0)),
+  'Stock : aucun mouvement repris, stock de départ à zéro (question 13)');
 select pg_temp.verifier(
-  not exists (
-    select 1
-    from (select coalesce(cp.produit_code, import.decision('q8_produit_mvt_114')) as code,
-                 sum(case when m.type_mouvement = 'Entrée' then 1 else -1 end * m.quantite::numeric) as qte
-          from import.v1_12_stocks_mouvements m
-          left join import.correspondance_produits cp on cp.libelle_sheets = m.produit
-          group by 1) s
-    join public.produits p on p.ancien_id = s.code
-    join ctx on ctx.ferme_id = p.ferme_id
-    join public.v_stock v on v.produit_id = p.id
-    where v.quantite <> s.qte),
-  'Stock final de chaque produit = somme des mouvements Sheets');
-
--- Paie
-select pg_temp.verifier(
-  not exists (select 1 from import.v1_20_paie pa
-              left join public.bulletins_paie b on b.ancien_id = pa.id_paie
-              where pa.id_paie is not null and (b.id is null or b.net_a_payer <> pa.net_a_payer_auto::numeric)),
-  'Bulletins de paie : net à payer = Sheets');
-select pg_temp.verifier(
-  (select coalesce(sum(montant), 0) from public.paiements_salaire p join ctx using (ferme_id))
-  = (select coalesce(sum(net_a_payer_auto::numeric), 0) from import.v1_20_paie where statut = 'Payé'),
-  'Salaires payés = Sheets');
+  import.decision('q10_paie') = 'reprendre'
+  or (not exists (select 1 from public.bulletins_paie b join ctx using (ferme_id))
+      and not exists (select 1 from public.paiements_salaire p join ctx using (ferme_id))),
+  'Paie : aucun bulletin ni paiement repris (question 10)');
 
 -- Traçabilité
 select pg_temp.verifier(
@@ -181,15 +185,20 @@ cross join lateral (values
       'Sheets ne compte que le statut saisi à la main ; LEPUS compte les femelles ayant une portée non sevrée'),
   (5, 'Femelles vides ou saillies', e.femelles_vides::int, v.femelles_vides_ou_saillies, ''),
   (6, 'Lapereaux sous la mère', e.lapereaux_sous_meres::int, v.lapereaux_sous_mere,
-      'Sheets « oublie » les portées de plus de 30 jours ; aucun sevrage saisi pour elles (question 3)'),
+      'Portées de plus de 4 semaines sevrées à la reprise (question 3)'),
   (7, 'Lapins en engraissement', e.lapereaux_engraissement::int, v.lapins_engraissement,
-      'MORT-001 (2 morts) n''était pas déduit dans Sheets (lot « 004 » inexistant)'),
+      'Comprend les lots créés pour les sevrages non saisis (question 3)'),
   (8, 'Effectif total', e.effectif_total_general::int, v.effectif_total, 'Somme des lignes ci-dessus')
 ) as x(ordre, indicateur, sheets, lepus, explication)
 order by x.ordre;
 
 \echo
-\echo '--- B2. Portées de plus de l''âge de sevrage encore sous la mère (aucun sevrage saisi) ---'
+\echo '--- B2. Lots créés pour les sevrages non saisis (question 3) : effectifs à confirmer au comptage ---'
+select l.code as lot, to_char(l.date_constitution, 'DD/MM/YYYY') as constitue_le, el.entrees as lapereaux, el.effectif
+from public.lots l join public.v_effectif_lot el on el.lot_id = l.id join ctx on ctx.ferme_id = l.ferme_id
+where l.ancien_id like 'REPRISE-SEVRAGE-%' order by l.code;
+\echo
+\echo '--- B2b. Portées de plus de l''âge de sevrage encore sous la mère ---'
 select ep.code as portee, to_char(ep.date_naissance, 'DD/MM/YYYY') as nee_le, ep.age_jours, ep.effectif as lapereaux
 from public.v_effectif_portee ep join ctx using (ferme_id)
 where ep.statut = 'allaitement'
@@ -212,9 +221,14 @@ where v.issue = 'echec' and s.resultat_palpation = 'positive'
 order by s.date_saillie;
 
 \echo
-\echo '--- B4. Saillies annulées comme doublons (question 11) ---'
-select s.ancien_id as saillie, s.motif_annulation
-from public.saillies s join ctx using (ferme_id) where s.annule_le is not null;
+\echo '--- B4. Saillies non reprises (questions 6 et 11) ---'
+select id_saillie as saillie, motif from import.saillies_exclues
+union all
+select x.id_saillie, 'Doublon (même femelle, même mâle, même jour) : non repris'
+from (select s.id_saillie, row_number() over (partition by upper(replace(s.id_femelle, ' ', '')), upper(replace(s.id_male, ' ', '')), s.date_saillie
+                                              order by (s.date_misebas_reelle is null), s._ligne) as rang
+      from import.v1_05_reproduction s where s.id_saillie is not null) x
+where x.rang > 1 and import.decision('q11_saillies_doublons') = 'supprimer';
 
 \echo
 \echo '--- B5. Saillies de femelles plus jeunes que l''âge minimal (paramètre age_min_saillie_femelle) ---'
@@ -285,7 +299,9 @@ group by p.nom;
 \echo
 \echo '--- B11. Stock final : Sheets (13_Stocks_Actuel) comparé à LEPUS ---'
 select ip.libelle_sheets as produit_sheets, sa.stock_actuel as sheets, v.quantite as lepus,
-       case when sa.stock_actuel::numeric <> v.quantite
+       case when import.decision('q13_stock') <> 'reprendre' and sa.stock_actuel::numeric <> v.quantite
+            then 'Mouvements non repris (question 13) : stock de départ à saisir à la bascule'
+            when sa.stock_actuel::numeric <> v.quantite
             then 'Sheets ignore MVT-114 (sortie sans produit, attribuée selon la question 8)' else '' end as explication
 from import.produits ip
 join public.produits p on p.ancien_id = ip.code
