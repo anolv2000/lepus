@@ -15,11 +15,40 @@ IconData iconeTache(String type) => switch (type) {
       'mise_bas' => Icons.child_friendly,
       'pesee' => Icons.monitor_weight,
       'controle_portee' => Icons.fact_check,
-      'sevrage' => Icons.call_split,
+      'sevrage' => Icons.cruelty_free,
       'soin' => Icons.medical_services,
       'stock' => Icons.inventory_2,
       _ => Icons.task_alt,
     };
+
+/// Icône d'une tâche. Le sevrage a son dessin propre : un lapin et une flèche
+/// (les lapereaux quittent la mère pour leur lot) ; les autres, l'icône Material.
+class IconeTache extends StatelessWidget {
+  const IconeTache(this.type, {super.key, this.size, this.color});
+
+  final String type;
+  final double? size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    if (type != 'sevrage') return Icon(iconeTache(type), size: size, color: color);
+    final theme = IconTheme.of(context);
+    final taille = size ?? theme.size ?? 24;
+    final couleur = color ?? theme.color;
+    return Semantics(
+      label: 'Sevrage',
+      child: SizedBox(
+        width: taille,
+        height: taille,
+        child: Stack(clipBehavior: Clip.none, children: [
+          Positioned(left: -taille * 0.08, top: 0, child: Icon(Icons.cruelty_free, size: taille * 0.86, color: couleur)),
+          Positioned(right: -taille * 0.14, bottom: -taille * 0.06, child: Icon(Icons.east, size: taille * 0.56, color: couleur)),
+        ]),
+      ),
+    );
+  }
+}
 
 /// Tâches regroupées : en retard, aujourd'hui, 7 prochains jours.
 class ListeTaches extends StatelessWidget {
@@ -88,7 +117,7 @@ class _LigneTache extends StatelessWidget {
         leading: CircleAvatar(
           backgroundColor: couleur.withValues(alpha: 0.12),
           foregroundColor: couleur,
-          child: Icon(iconeTache(tache.type)),
+          child: IconeTache(tache.type),
         ),
         title: Text(tache.titre),
         subtitle: Text(sousTitre),

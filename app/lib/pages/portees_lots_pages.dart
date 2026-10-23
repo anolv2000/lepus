@@ -9,6 +9,7 @@ import '../widgets/etats.dart';
 import '../widgets/formulaires_elevage.dart';
 import '../widgets/defilant.dart';
 import '../widgets/lepus_ui.dart';
+import '../widgets/listes.dart';
 
 // ---------------------------------------------------------------------
 // Portées
@@ -152,7 +153,7 @@ class _CartePortee extends StatelessWidget {
                 },
                 itemBuilder: (_) => const [
                   PopupMenuItem(value: 'controle', child: ListTile(leading: Icon(Icons.fact_check), title: Text('Contrôle et pesée'))),
-                  PopupMenuItem(value: 'sevrage', child: ListTile(leading: Icon(Icons.call_split), title: Text('Sevrage vers un lot'))),
+                  PopupMenuItem(value: 'sevrage', child: ListTile(leading: IconeTache('sevrage'), title: Text('Sevrage vers un lot'))),
                   PopupMenuItem(value: 'adoption', child: ListTile(leading: Icon(Icons.swap_horiz), title: Text('Adoption par une autre mère'))),
                   PopupMenuItem(value: 'mortalite', child: ListTile(leading: Icon(Icons.heart_broken_outlined), title: Text('Mortalité'))),
                   PopupMenuItem(value: 'selection', child: ListTile(leading: Icon(Icons.star_outline), title: Text('Futur reproducteur'))),

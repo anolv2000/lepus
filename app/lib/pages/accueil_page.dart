@@ -342,7 +342,7 @@ class _TuileTache extends StatelessWidget {
       width: horizontale ? 38 : 34,
       height: horizontale ? 38 : 34,
       decoration: BoxDecoration(shape: BoxShape.circle, color: sombre ? const Color(0x22FFFFFF) : const Color(0xB3FFFFFF)),
-      child: Icon(iconeTache(tache.type), size: 18, color: texte),
+      child: Center(child: IconeTache(tache.type, size: 18, color: texte)),
     );
     final textes = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       Text(tache.titre,
