@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text, InputDecoration;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -9,6 +9,7 @@ import '../widgets/etats.dart';
 import '../widgets/formulaires_reproduction.dart';
 import '../widgets/defilant.dart';
 import '../widgets/lepus_ui.dart';
+import '../i18n/i18n.dart';
 
 /// Couleur d'un statut reproductif (tons v2 en clair, or et bleu en sombre).
 Color couleurStatut(BuildContext context, String? statut) => switch (statut) {

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../app/session.dart';
 import 'reproduction.dart';
+import '../i18n/i18n.dart';
 
 /// Période des graphiques, jusqu'à aujourd'hui.
 enum PeriodeGraphique { mois3, mois6, mois12 }
@@ -109,7 +110,7 @@ class Series {
       );
 
   /// Étiquette de l'axe : « 19/10 » (semaine) ou « oct. 26 » (mois).
-  String etiquette(PointSerie p) => pas == 'semaine' ? DateFormat('dd/MM').format(p.debut) : DateFormat('MMM yy', 'fr_FR').format(p.debut);
+  String etiquette(PointSerie p) => pas == 'semaine' ? DateFormat('dd/MM').format(p.debut) : formatDate('MMM yy').format(p.debut);
 
   int get morts => points.fold(0, (s, p) => s + p.morts);
   int get naissances => points.fold(0, (s, p) => s + p.naissances);

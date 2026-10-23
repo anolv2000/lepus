@@ -2,10 +2,9 @@
 import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text, InputDecoration;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../app/session.dart';
 import '../app/theme.dart';
@@ -14,6 +13,7 @@ import '../data/metriques.dart';
 import '../data/rapports.dart';
 import '../widgets/etats.dart';
 import '../widgets/lepus_ui.dart';
+import '../i18n/i18n.dart';
 
 // Couleurs des séries : lisibles sur fond sombre comme sur fond clair.
 const _bleu = couleurInfo;
@@ -125,7 +125,7 @@ class _Bandeau extends StatelessWidget {
       image: 'assets/images/tablette.jpg',
       surtitre: 'Effectif du cheptel',
       titre: '${dernier.total} lapins',
-      ligne: '${ecart >= 0 ? '+' : ''}$ecart depuis le ${DateFormat('d MMMM', 'fr_FR').format(premier.debut)}',
+      ligne: '${ecart >= 0 ? '+' : ''}$ecart depuis le ${formatDate('d MMMM', 'MMMM d').format(premier.debut)}',
       chiffres: [
         ChiffreCle('${dernier.reproducteurs}', 'reproducteurs', couleur: couleurV2(context, TonV2.vert)),
         ChiffreCle('${dernier.sousLaMere}', 'sous la mère', couleur: _violet),

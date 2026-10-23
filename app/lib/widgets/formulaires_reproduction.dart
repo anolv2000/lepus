@@ -2,7 +2,7 @@
 // Chaque saisie passe par la fonction de la base correspondante. Si la base
 // refuse avec un code « dérogeable » (femelle trop jeune, gestation hors
 // fenêtre…), l'utilisateur peut confirmer avec un motif, qui est tracé.
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text, InputDecoration;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -12,6 +12,7 @@ import '../data/regroupement.dart';
 import '../data/reproduction.dart';
 import 'etats.dart';
 import 'defilant.dart';
+import '../i18n/i18n.dart';
 
 /// Exécute [action] ; propose un motif de dérogation si la base le permet.
 /// Renvoie null si l'utilisateur renonce.

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text, InputDecoration;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -11,6 +11,7 @@ import '../widgets/etats.dart';
 import '../widgets/formulaires_sante_stock.dart';
 import '../widgets/defilant.dart';
 import '../widgets/lepus_ui.dart';
+import '../i18n/i18n.dart';
 
 List<T> _donnees<T>(AsyncValue<List<T>> v) => v.maybeWhen(data: (l) => l, orElse: () => <T>[]);
 
@@ -32,6 +33,7 @@ class _Section extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Titre v2 en deux tons : premier mot, puis la suite en vert (ou dans la couleur d'alerte)
+    final texte = traduire(this.texte); // traduit avant d'être coupé en deux tons
     final i = texte.indexOf(' ');
     final debut = i < 0 ? texte : texte.substring(0, i);
     final fin = i < 0 ? '' : texte.substring(i + 1);
@@ -568,7 +570,7 @@ class _CarteProduit extends StatelessWidget {
       couleurAlerte: etat == EtatStock.ok ? context.tons.texteDiscret : couleurV2(context, ton),
       onTap: () => _historique(context, p),
       trailing: PopupMenuButton<String>(
-        tooltip: 'Actions',
+        tooltip: tr('Actions'),
         onSelected: (choix) => switch (choix) {
           'achat' => ouvrirAchat(context, produit: p),
           'perte' => ouvrirPerte(context, p),

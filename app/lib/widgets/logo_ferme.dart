@@ -1,5 +1,5 @@
 // Logo de la ferme : affichage (rond, initiales si absent) et choix d'une image sur l'appareil.
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text, InputDecoration;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -10,6 +10,7 @@ import '../data/modeles.dart';
 import '../data/regroupement.dart';
 import 'etats.dart';
 import 'lepus_ui.dart';
+import '../i18n/i18n.dart';
 
 /// Logo rond d'une ferme ; ses initiales si elle n'a pas de logo (ou s'il ne se charge pas).
 class LogoFerme extends ConsumerWidget {

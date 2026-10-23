@@ -1,6 +1,6 @@
 // « Créer un compte » : le personnel rejoint sa ferme (liste + code + rôle, demande à valider),
 // ou le propriétaire crée sa ferme (assistant de démarrage après la connexion).
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text, InputDecoration;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -17,6 +17,8 @@ import '../widgets/etats.dart';
 import '../widgets/lepus_ui.dart';
 import '../widgets/logo_ferme.dart';
 import '../widgets/panneau_inscription.dart';
+import '../i18n/i18n.dart';
+import '../widgets/bouton_langue.dart';
 
 enum _Choix { rejoindre, creer }
 
@@ -150,7 +152,7 @@ class _InscriptionPageState extends ConsumerState<InscriptionPage> {
   }
 
   Widget _formulaireComplet(BuildContext context, bool rejoindre) {
-    String? requis(String? v) => (v == null || v.trim().isEmpty) ? 'Champ obligatoire' : null;
+    String? requis(String? v) => (v == null || v.trim().isEmpty) ? tr('Champ obligatoire') : null;
     final t = context.tons;
     final large = MediaQuery.sizeOf(context).width >= 1000;
     final sombre = context.estSombre;
@@ -176,9 +178,11 @@ class _InscriptionPageState extends ConsumerState<InscriptionPage> {
               ),
             ),
           ),
+          const BoutonLangue(),
+          const SizedBox(width: 10),
           BoutonRond(
             icone: sombre ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-            tooltip: sombre ? 'Passer en clair' : 'Passer en sombre',
+            tooltip: tr(sombre ? 'Passer en clair' : 'Passer en sombre'),
             onPressed: () => ref.read(apparenceProvider.notifier).choisir(sombre ? Apparence.clair : Apparence.sombre),
           ),
         ]),
@@ -237,7 +241,7 @@ class _InscriptionPageState extends ConsumerState<InscriptionPage> {
           keyboardType: TextInputType.emailAddress,
           autofillHints: const [AutofillHints.email],
           decoration: const InputDecoration(labelText: 'E-mail'),
-          validator: (v) => (v == null || !v.contains('@')) ? 'Adresse e-mail invalide' : null,
+          validator: (v) => (v == null || !v.contains('@')) ? tr('Adresse e-mail invalide') : null,
         ),
         const SizedBox(height: 16),
         TextFormField(
@@ -245,7 +249,7 @@ class _InscriptionPageState extends ConsumerState<InscriptionPage> {
           obscureText: true,
           autofillHints: const [AutofillHints.newPassword],
           decoration: const InputDecoration(labelText: 'Mot de passe', helperText: '8 caractères minimum'),
-          validator: (v) => (v == null || v.length < 8) ? '8 caractères minimum' : null,
+          validator: (v) => (v == null || v.length < 8) ? tr('8 caractères minimum') : null,
         ),
         const _Titre('Votre ferme'),
         _Etapes(etapes: rejoindre ? const ['1. Vous', '2. Votre ferme', '3. Validation'] : const ['1. Vous', '2. Votre ferme', '3. Assistant']),
@@ -256,7 +260,7 @@ class _InscriptionPageState extends ConsumerState<InscriptionPage> {
             textCapitalization: TextCapitalization.words,
             decoration: const InputDecoration(labelText: 'Nom de la ferme', hintText: 'ex. Ferme Bénin Lapin'),
             onChanged: (_) => setState(() {}),
-            validator: (v) => !rejoindre && (v == null || v.trim().isEmpty) ? 'Le nom de la ferme est obligatoire' : null,
+            validator: (v) => !rejoindre && (v == null || v.trim().isEmpty) ? tr('Le nom de la ferme est obligatoire') : null,
           ),
           const SizedBox(height: 16),
           TextFormField(
@@ -287,7 +291,7 @@ class _InscriptionPageState extends ConsumerState<InscriptionPage> {
               errorText: _erreurCode,
             ),
             validator: (v) => rejoindre && (v == null || v.replaceAll(RegExp(r'[^A-Za-z0-9]'), '').length != 6)
-                ? 'Le code compte 6 caractères'
+                ? tr('Le code compte 6 caractères')
                 : null,
           ),
           const SizedBox(height: 16),
@@ -300,7 +304,7 @@ class _InscriptionPageState extends ConsumerState<InscriptionPage> {
             ),
             items: [for (final r in rolesDemandables) DropdownMenuItem(value: r, child: Text(libellesRoles[r] ?? r))],
             onChanged: (r) => setState(() => _role = r),
-            validator: (r) => rejoindre && r == null ? 'Choisissez votre rôle' : null,
+            validator: (r) => rejoindre && r == null ? tr('Choisissez votre rôle') : null,
           ),
           const SizedBox(height: 16),
           TextFormField(

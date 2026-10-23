@@ -1,6 +1,6 @@
 // « Aliments servis » : granulés distribués chaque jour (matin, soir),
 // stock restant des aliments, historique des 30 derniers jours.
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text, InputDecoration;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -14,8 +14,9 @@ import '../widgets/etats.dart';
 import '../widgets/formulaires_reproduction.dart';
 import '../widgets/formulaires_sante_stock.dart';
 import '../widgets/lepus_ui.dart';
+import '../i18n/i18n.dart';
 
-final _jourLong = DateFormat('EEEE d MMMM', 'fr_FR');
+DateFormat get _jourLong => formatDate('EEEE d MMMM', 'EEEE, MMMM d');
 
 /// Période affichée de l'historique (barre d'outils desktop).
 enum _Plage { jours30, jours7, aujourdhui }
@@ -226,7 +227,7 @@ Future<void> _detailJour(BuildContext context, WidgetRef ref, JourneeAliments j,
                   ].where((t) => t.isNotEmpty).join(' · '),
                   trailing: peutAnnulerDistribution(d, role, moi, maintenant)
                       ? IconButton(
-                          tooltip: 'Annuler cette saisie',
+                          tooltip: tr('Annuler cette saisie'),
                           icon: const Icon(Icons.undo),
                           onPressed: () async {
                             Navigator.of(feuille).pop();

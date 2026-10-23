@@ -1,5 +1,5 @@
 // Listes de l'accueil, sans accès au serveur (testables avec des données fictives).
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text, InputDecoration;
 import 'package:intl/intl.dart';
 
 import '../app/theme.dart';
@@ -7,8 +7,9 @@ import '../data/modeles.dart';
 import '../data/regroupement.dart';
 import 'etats.dart';
 import 'lepus_ui.dart';
+import '../i18n/i18n.dart';
 
-final _jourLong = DateFormat('EEEE d MMMM', 'fr_FR');
+DateFormat get _jourLong => formatDate('EEEE d MMMM', 'EEEE, MMMM d');
 
 IconData iconeTache(String type) => switch (type) {
       'palpation' => Icons.touch_app,
@@ -37,7 +38,7 @@ class IconeTache extends StatelessWidget {
     final taille = size ?? theme.size ?? 24;
     final couleur = color ?? theme.color;
     return Semantics(
-      label: 'Sevrage',
+      label: tr('Sevrage'),
       child: SizedBox(
         width: taille,
         height: taille,
@@ -155,7 +156,7 @@ class _ListeAlertesState extends State<ListeAlertes> {
         EtatVide(icone: Icons.verified, message: 'Aucune alerte en cours.'),
       ]);
     }
-    final format = DateFormat('d MMM à HH:mm', 'fr_FR');
+    final format = formatDate('d MMM à HH:mm', "MMM d 'at' HH:mm");
     int nb(Gravite g) => alertes.where((a) => a.gravite == g).length;
     final critiques = nb(Gravite.critique);
     final derniere = alertes.map((a) => a.creeLe).reduce((a, b) => a.isAfter(b) ? a : b);

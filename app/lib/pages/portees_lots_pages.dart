@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text, InputDecoration;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/session.dart';
@@ -10,6 +10,7 @@ import '../widgets/formulaires_elevage.dart';
 import '../widgets/defilant.dart';
 import '../widgets/lepus_ui.dart';
 import '../widgets/listes.dart';
+import '../i18n/i18n.dart';
 
 // ---------------------------------------------------------------------
 // Portées
@@ -142,7 +143,7 @@ class _CartePortee extends StatelessWidget {
                 onPressed: () => aSevrer ? ouvrirSevrage(context, p) : ouvrirControlePortee(context, p),
               ),
               PopupMenuButton<String>(
-                tooltip: 'Autres saisies',
+                tooltip: tr('Autres saisies'),
                 onSelected: (choix) => switch (choix) {
                   'controle' => ouvrirControlePortee(context, p),
                   'sevrage' => ouvrirSevrage(context, p),
@@ -273,7 +274,7 @@ class _CarteLot extends StatelessWidget {
           : Row(mainAxisSize: MainAxisSize.min, children: [
               BoutonAction(libelle: 'Peser', onPressed: () => ouvrirPeseeLot(context, l)),
               PopupMenuButton<String>(
-                tooltip: 'Autres saisies',
+                tooltip: tr('Autres saisies'),
                 onSelected: (choix) => switch (choix) {
                   'mortalite' => ouvrirMortalite(context,
                       sujetType: 'lot', sujetId: l.id, libelle: 'le lot ${l.code}', effectif: l.effectif),

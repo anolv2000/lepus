@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text, InputDecoration;
 
 import '../data/regroupement.dart';
+import '../i18n/i18n.dart';
 
 /// Écran vide, avec une icône et une phrase.
 class EtatVide extends StatelessWidget {

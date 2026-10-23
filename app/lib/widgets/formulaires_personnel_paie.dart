@@ -1,5 +1,5 @@
 // Formulaires : fiche du personnel, compte de la ferme, rôle, avance, bulletin, paiement de salaire.
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text, InputDecoration;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,6 +13,7 @@ import '../data/regroupement.dart';
 import '../data/reproduction.dart';
 import 'etats.dart';
 import 'formulaires_reproduction.dart';
+import '../i18n/i18n.dart';
 
 Future<bool> _ouvrir(BuildContext context, Widget formulaire) async =>
     (await showDialog<bool>(context: context, builder: (_) => formulaire)) ?? false;
@@ -213,7 +214,7 @@ class _FormulairePersonnelState extends ConsumerState<FormulairePersonnel> with 
                 prefixIcon: const Icon(Icons.logout),
                 suffixIcon: _fin == null
                     ? null
-                    : IconButton(tooltip: 'Effacer', icon: const Icon(Icons.close), onPressed: () => setState(() => _fin = null)),
+                    : IconButton(tooltip: tr('Effacer'), icon: const Icon(Icons.close), onPressed: () => setState(() => _fin = null)),
               ),
               child: Text(_fin == null ? '—' : dateFr(_fin)),
             ),
@@ -544,7 +545,7 @@ class _FormulaireBulletinState extends ConsumerState<FormulaireBulletin> with _S
                   onChanged: (v) => setState(() => l.montant = lireMontant(v)),
                 ),
               ),
-              IconButton(tooltip: 'Retirer', onPressed: () => setState(() => _lignes!.removeAt(i)), icon: const Icon(Icons.close)),
+              IconButton(tooltip: tr('Retirer'), onPressed: () => setState(() => _lignes!.removeAt(i)), icon: const Icon(Icons.close)),
             ]),
           ),
         Align(

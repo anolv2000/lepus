@@ -1,5 +1,5 @@
 // « Paramètres de la ferme » : ferme, délais et seuils, boucles et races, bâtiments et cages, listes.
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text, InputDecoration;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -17,6 +17,7 @@ import '../widgets/demandes_adhesion.dart';
 import '../widgets/formulaires_reproduction.dart';
 import '../widgets/lepus_ui.dart';
 import '../widgets/logo_ferme.dart';
+import '../i18n/i18n.dart';
 
 List<T> _donnees<T>(AsyncValue<List<T>> v) => v.maybeWhen(data: (l) => l, orElse: () => <T>[]);
 
@@ -84,6 +85,7 @@ class _Titre extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final texte = traduire(this.texte); // traduit avant d'être coupé en deux tons
     final i = texte.indexOf(' ');
     return Padding(
       padding: const EdgeInsets.fromLTRB(2, 22, 2, 10),
@@ -462,7 +464,7 @@ class _FormulaireCouleurState extends ConsumerState<_FormulaireCouleur> with _Sa
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final e in paletteBoucles.entries)
             Tooltip(
-              message: e.key,
+              message: tr(e.key),
               child: InkWell(
                 customBorder: const CircleBorder(),
                 onTap: () => setState(() {

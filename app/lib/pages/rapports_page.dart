@@ -1,7 +1,6 @@
 // « Rapports et exports » : tableau de bord d'une période et exports Excel (CSV).
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text, InputDecoration;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../app/session.dart';
 import '../app/theme.dart';
@@ -13,6 +12,7 @@ import '../data/sante_stock.dart';
 import '../widgets/etats.dart';
 import '../widgets/liens.dart';
 import '../widgets/lepus_ui.dart';
+import '../i18n/i18n.dart';
 
 class RapportsPage extends ConsumerStatefulWidget {
   const RapportsPage({super.key});
@@ -53,7 +53,7 @@ class _RapportsPageState extends ConsumerState<RapportsPage> {
         children: [
           ActionsRubrique(children: [
             PopupMenuButton<JeuExport>(
-              tooltip: 'Exporter en Excel',
+              tooltip: tr('Exporter en Excel'),
               enabled: _exportEnCours == null,
               onSelected: (j) => _exporter(ferme.id, j),
               itemBuilder: (_) => [
@@ -195,7 +195,7 @@ class _Bandeau extends StatelessWidget {
   Widget build(BuildContext context) {
     final titre = switch (periode) {
       Periode.mois || Periode.moisPrecedent => () {
-          final m = DateFormat('MMMM', 'fr_FR').format(debut);
+          final m = formatDate('MMMM').format(debut);
           return 'Rapport ${RegExp('^[aeiouéèh]').hasMatch(m) ? "d'" : 'de '}$m';
         }(),
       Periode.trimestre => 'Rapport du trimestre',
@@ -253,6 +253,7 @@ class _Titre extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Titre v2 en deux tons : premier mot, puis la suite en vert (or en sombre)
+    final texte = traduire(this.texte); // traduit avant d'être coupé en deux tons
     final i = texte.indexOf(' ');
     return Padding(
       padding: const EdgeInsets.fromLTRB(2, 22, 2, 10),

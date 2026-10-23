@@ -1,5 +1,5 @@
 // Écrans Personnel (fiches et comptes) et Paie (bulletins, avances).
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text, InputDecoration;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/session.dart';
@@ -17,6 +17,7 @@ import '../widgets/liens.dart';
 import '../widgets/defilant.dart';
 import '../widgets/demandes_adhesion.dart';
 import '../widgets/lepus_ui.dart';
+import '../i18n/i18n.dart';
 
 List<T> _donnees<T>(AsyncValue<List<T>> v) => v.maybeWhen(data: (l) => l, orElse: () => <T>[]);
 
@@ -183,10 +184,10 @@ class _PersonnelPageState extends ConsumerState<PersonnelPage> {
                         if (!f.actif) 'parti(e) le ${dateFr(f.dateFin)}',
                       ].join(' · ')),
                       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                        if (f.compteRelie) const Tooltip(message: 'Relié à un compte de l\'application', child: Icon(Icons.link)),
+                        if (f.compteRelie) Tooltip(message: tr('Relié à un compte de l\'application'), child: const Icon(Icons.link)),
                         if (modifiable)
                           PopupMenuButton<String>(
-                            tooltip: 'Actions',
+                            tooltip: tr('Actions'),
                             onSelected: (choix) => switch (choix) {
                               'modifier' => ouvrirFichePersonnel(context, fiche: f),
                               _ => _supprimer(context, ferme.id, f),
@@ -301,12 +302,12 @@ class _PaiePageState extends ConsumerState<PaiePage> {
               const SizedBox(height: 8),
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 IconButton(
-                    tooltip: 'Mois précédent',
+                    tooltip: tr('Mois précédent'),
                     onPressed: () => setState(() => _mois = DateTime(_mois.year, _mois.month - 1)),
                     icon: const Icon(Icons.chevron_left)),
                 SizedBox(width: 170, child: Text(moisTexte(_mois), textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium)),
                 IconButton(
-                    tooltip: 'Mois suivant',
+                    tooltip: tr('Mois suivant'),
                     onPressed: _mois.isBefore(courant) ? () => setState(() => _mois = DateTime(_mois.year, _mois.month + 1)) : null,
                     icon: const Icon(Icons.chevron_right)),
               ]),
@@ -367,6 +368,7 @@ class _Titre extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Titre v2 en deux tons : premier mot, puis la suite en vert (ou dans la couleur donnée)
+    final texte = traduire(this.texte); // traduit avant d'être coupé en deux tons
     final i = texte.indexOf(' ');
     return Padding(
       padding: const EdgeInsets.fromLTRB(2, 20, 2, 10),

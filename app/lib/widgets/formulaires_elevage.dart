@@ -1,6 +1,6 @@
 // Formulaires des portées et des lots : contrôle/pesée, sevrage, adoption,
 // mortalité, pesée de lot, transfert, sélection d'un futur reproducteur.
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text, InputDecoration;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -12,6 +12,7 @@ import '../data/reproduction.dart';
 import 'etats.dart';
 import 'formulaires_reproduction.dart';
 import 'defilant.dart';
+import '../i18n/i18n.dart';
 
 /// Ouvre un formulaire dans une boîte de dialogue ; true si une saisie a été faite.
 Future<bool> _ouvrir(BuildContext context, Widget formulaire) async =>
@@ -309,7 +310,7 @@ class _LigneSevrageWidget extends StatelessWidget {
         ),
       ),
       if (onSupprimer != null)
-        IconButton(tooltip: 'Retirer', onPressed: onSupprimer, icon: const Icon(Icons.close)),
+        IconButton(tooltip: tr('Retirer'), onPressed: onSupprimer, icon: const Icon(Icons.close)),
     ]);
   }
 }

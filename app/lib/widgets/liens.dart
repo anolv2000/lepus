@@ -1,7 +1,8 @@
 // Ouverture d'un lien de téléchargement (export CSV, bulletin PDF).
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text, InputDecoration;
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../i18n/i18n.dart';
 
 /// Ouvre le lien dans le navigateur ; s'il ne peut pas l'être, propose de le copier.
 Future<void> ouvrirLien(BuildContext context, String url, {required String titre}) async {

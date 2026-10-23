@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text, InputDecoration;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -14,6 +14,8 @@ import '../widgets/etats.dart';
 import '../widgets/lepus_ui.dart';
 import '../widgets/logo_ferme.dart';
 import '../widgets/menu_lepus.dart';
+import '../i18n/i18n.dart';
+import '../widgets/bouton_langue.dart';
 
 /// Largeur maximale du contenu (laptop, desktop), comme les maquettes.
 double largeurContenu(FormatEcran f) => switch (f) {
@@ -32,7 +34,7 @@ double largeurContenu(FormatEcran f) => switch (f) {
       _ => (image: 'assets/images/fond.jpg', alignement: const Alignment(0.3, -0.3), hauteur: 380.0),
     };
 
-final _jourEntete = DateFormat('EEEE d MMMM', 'fr_FR');
+DateFormat get _jourEntete => formatDate('EEEE d MMMM', 'EEEE, MMMM d');
 
 /// Prénom de l'utilisateur (inscription), sinon début de l'e-mail.
 String prenomDe(SessionLepus session) {
@@ -203,6 +205,8 @@ class _CadreLepusState extends ConsumerState<CadreLepus> {
     switch (choix) {
       case 'apparence':
         await choisirApparence(context, ref);
+      case 'langue':
+        await choisirLangue(context, ref);
       case 'fermes':
         session.choisirFerme(null);
         context.go('/fermes');
@@ -221,12 +225,13 @@ class _MenuCompte extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PopupMenuButton<String>(
-        tooltip: 'Mon compte',
+        tooltip: tr('Mon compte'),
         onSelected: onCompte,
         itemBuilder: (context) => [
           PopupMenuItem(enabled: false, child: Text(email)),
           const PopupMenuDivider(),
           const PopupMenuItem(value: 'apparence', child: Text('Apparence (sombre, clair)…')),
+          const PopupMenuItem(value: 'langue', child: Text('Langue (Language)…')),
           const PopupMenuItem(value: 'fermes', child: Text('Changer de ferme')),
           const PopupMenuItem(value: 'sortir', child: Text('Se déconnecter')),
         ],
@@ -259,13 +264,13 @@ class _Actions extends StatelessWidget {
         if (avecCompte && route != '/alertes') ...[
           BoutonRond(
             icone: Icons.notifications_none,
-            tooltip: nbAlertes > 0 ? 'Alertes, $nbAlertes en cours' : 'Alertes',
+            tooltip: tr(nbAlertes > 0 ? 'Alertes, $nbAlertes en cours' : 'Alertes'),
             badge: nbAlertes,
             onPressed: () => context.go('/alertes'),
           ),
           const SizedBox(width: 10),
         ],
-        BoutonRond(icone: Icons.refresh, tooltip: 'Actualiser', enCours: actualisation, onPressed: onActualiser),
+        BoutonRond(icone: Icons.refresh, tooltip: tr('Actualiser'), enCours: actualisation, onPressed: onActualiser),
         if (avecCompte) ...[
           const SizedBox(width: 10),
           _MenuCompte(email: email, onCompte: onCompte),
@@ -310,7 +315,7 @@ class _EnTete extends StatelessWidget {
       );
     } else {
       // Titre en deux tons, comme les maquettes : « Repro » + « ducteurs » en vert (or en sombre)
-      final (debut, fin) = decouperTitre(route == '/menu' ? 'Menu' : rubrique?.libelle ?? 'LEPUS');
+      final (debut, fin) = decouperTitre(traduire(route == '/menu' ? 'Menu' : rubrique?.libelle ?? 'LEPUS'));
       titre = Text.rich(
         TextSpan(children: [TextSpan(text: debut), TextSpan(text: fin, style: TextStyle(color: t.accent))]),
         style: TextStyle(fontSize: telephone ? 28 : 32, fontWeight: FontWeight.w600, letterSpacing: -0.6, height: 1.1),
@@ -329,7 +334,7 @@ class _EnTete extends StatelessWidget {
     ]);
     final boutonRetour = retour == null
         ? null
-        : BoutonRond(icone: Icons.arrow_back_ios_new, tooltip: 'Retour', onPressed: () => context.go(retour!));
+        : BoutonRond(icone: Icons.arrow_back_ios_new, tooltip: tr('Retour'), onPressed: () => context.go(retour!));
 
     if (telephone) {
       return Padding(
@@ -415,7 +420,7 @@ class _Bandeau extends StatelessWidget {
                 if (route != '/alertes') ...[
                   BoutonRond(
                     icone: Icons.notifications_none,
-                    tooltip: nbAlertes > 0 ? 'Alertes, $nbAlertes en cours' : 'Alertes',
+                    tooltip: tr(nbAlertes > 0 ? 'Alertes, $nbAlertes en cours' : 'Alertes'),
                     badge: nbAlertes,
                     onPressed: () => context.go('/alertes'),
                   ),

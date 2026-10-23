@@ -1,8 +1,9 @@
 // Photo des écrans « Créer un compte » et « Créer ma ferme » (maquettes Desktop — Inscription).
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text, InputDecoration;
 
 import '../app/theme.dart';
 import 'lepus_ui.dart';
+import '../i18n/i18n.dart';
 
 /// Photo de la maquette : l'éleveur (rejoindre) ou la grange (créer), titre en deux tons et pastilles.
 class PanneauInscription extends StatelessWidget {

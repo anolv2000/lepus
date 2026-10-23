@@ -3,9 +3,10 @@
 // (téléphone, tablette, laptop, desktop).
 import 'dart:ui' show ImageFilter;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text, InputDecoration;
 
 import '../app/theme.dart';
+import '../i18n/i18n.dart';
 
 // ---------------------------------------------------------------------
 // Formats d'écran
@@ -68,7 +69,7 @@ class LogoLepus extends StatelessWidget {
     );
     final couleurS = surVert ? const Color(0xFFE2C98E) : t.logoS;
     return Semantics(
-      label: 'LEPUS',
+      label: tr('LEPUS'),
       excludeSemantics: true,
       child: Padding(
         padding: EdgeInsets.zero,
@@ -171,7 +172,7 @@ class BoutonRond extends StatelessWidget {
     final sombre = context.estSombre;
     final couleur = accent ? t.surAccent : (sombre ? Theme.of(context).colorScheme.onSurface : vertLepus2);
     return Tooltip(
-      message: tooltip,
+      message: tr(tooltip),
       child: Container(
         decoration: BoxDecoration(
           shape: BoxShape.circle,
@@ -478,7 +479,7 @@ class BarreNavigation extends StatelessWidget {
     );
     return Semantics(
       container: true,
-      label: 'Navigation principale',
+      label: tr('Navigation principale'),
       child: Container(
         decoration: BoxDecoration(
           borderRadius: forme,

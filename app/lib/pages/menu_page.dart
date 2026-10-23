@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text, InputDecoration;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../app/apparence.dart';
+import '../app/langue.dart';
 import '../app/menu.dart';
 import '../app/session.dart';
 import '../app/theme.dart';
@@ -11,6 +12,7 @@ import '../data/regroupement.dart';
 import '../widgets/defilant.dart';
 import '../widgets/etats.dart';
 import '../widgets/lepus_ui.dart';
+import '../i18n/i18n.dart';
 
 /// « Menu » : la ferme, toutes les rubriques en tuiles (Terrain, Gestion…), l'apparence et le compte.
 class MenuPage extends ConsumerWidget {
@@ -24,6 +26,7 @@ class MenuPage extends ConsumerWidget {
     final t = context.tons;
     final nbAlertes = ref.watch(alertesProvider(ferme.id)).maybeWhen(data: (l) => l.length, orElse: () => 0);
     final apparence = ref.watch(apparenceProvider);
+    final langue = ref.watch(langueProvider);
 
     final sections = <String, List<Rubrique>>{};
     for (final r in rubriquesPour(ferme.role)) {
@@ -56,7 +59,7 @@ class MenuPage extends ConsumerWidget {
               ]),
             ),
             IconButton(
-              tooltip: 'Changer de ferme',
+              tooltip: tr('Changer de ferme'),
               onPressed: changerDeFerme,
               style: IconButton.styleFrom(backgroundColor: const Color(0x33FFFFFF)),
               icon: const Icon(Icons.unfold_more, color: Colors.white),
@@ -96,7 +99,7 @@ class MenuPage extends ConsumerWidget {
                   value: a,
                   icon: Icon(a.icone),
                   label: Text(a == Apparence.automatique ? 'Auto' : a.libelle),
-                  tooltip: a.libelle,
+                  tooltip: tr(a.libelle),
                 ),
             ],
             selected: {apparence},
@@ -107,6 +110,26 @@ class MenuPage extends ConsumerWidget {
               } catch (e) {
                 if (context.mounted) {
                   afficherMessage(context, 'Apparence appliquée, mais non enregistrée dans votre compte : ${messageLisible(e)}');
+                }
+              }
+            },
+          ),
+        ),
+        const TitreSection('Langue'),
+        Defilant(
+          child: SegmentedButton<Langue>(
+            segments: [
+              for (final l in Langue.values)
+                ButtonSegment(value: l, icon: const Icon(Icons.translate), label: Text(l.libelle)),
+            ],
+            selected: {langue},
+            showSelectedIcon: false,
+            onSelectionChanged: (s) async {
+              try {
+                await ref.read(langueProvider.notifier).choisir(s.first);
+              } catch (e) {
+                if (context.mounted) {
+                  afficherMessage(context, 'Langue appliquée, mais non enregistrée dans votre compte : ${messageLisible(e)}');
                 }
               }
             },

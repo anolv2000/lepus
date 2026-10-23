@@ -1,7 +1,7 @@
 // Assistant de démarrage d'une nouvelle ferme : ferme, bâtiments et cages, couleurs de boucle, récapitulatif.
 // Une première ferme attend la validation de l'équipe LEPUS ; une ferme ajoutée à une organisation
 // déjà validée est ouverte tout de suite.
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text, InputDecoration;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -15,6 +15,7 @@ import '../widgets/etats.dart';
 import '../widgets/lepus_ui.dart';
 import '../widgets/logo_ferme.dart';
 import '../widgets/panneau_inscription.dart';
+import '../i18n/i18n.dart';
 
 class NouvelleFermePage extends ConsumerStatefulWidget {
   const NouvelleFermePage({super.key, this.organisationId});
@@ -140,7 +141,7 @@ class _NouvelleFermePageState extends ConsumerState<NouvelleFermePage> {
               textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(labelText: 'Nom de la ferme', hintText: 'ex. Ferme Bénin Lapin'),
               onChanged: (_) => setState(() {}),
-              validator: (v) => (v == null || v.trim().isEmpty) ? 'Le nom est obligatoire' : null,
+              validator: (v) => (v == null || v.trim().isEmpty) ? tr('Le nom est obligatoire') : null,
             ),
             const SizedBox(height: 14),
             TextFormField(
@@ -310,7 +311,7 @@ class _NouvelleFermePageState extends ConsumerState<NouvelleFermePage> {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           AppBar(
             title: Text(titre),
-            leading: IconButton(tooltip: 'Retour', icon: const Icon(Icons.arrow_back), onPressed: retour),
+            leading: IconButton(tooltip: tr('Retour'), icon: const Icon(Icons.arrow_back), onPressed: retour),
           ),
           Expanded(
             child: Align(
@@ -375,7 +376,7 @@ class _EditeurBatiment extends StatelessWidget {
               },
             ),
           ),
-          IconButton(tooltip: 'Retirer', icon: const Icon(Icons.delete_outline), onPressed: onRetirer),
+          IconButton(tooltip: tr('Retirer'), icon: const Icon(Icons.delete_outline), onPressed: onRetirer),
         ]),
         const SizedBox(height: 10),
         Padding(
@@ -472,7 +473,7 @@ class _EditeurCouleur extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(10, 10, 6, 10),
       child: Row(children: [
         PopupMenuButton<MapEntry<String, String>>(
-          tooltip: 'Couleur',
+          tooltip: tr('Couleur'),
           itemBuilder: (_) => [
             for (final e in paletteBoucles.entries)
               PopupMenuItem(
@@ -519,7 +520,7 @@ class _EditeurCouleur extends ConsumerWidget {
             },
           ),
         ),
-        IconButton(tooltip: 'Retirer', icon: const Icon(Icons.delete_outline), onPressed: onRetirer),
+        IconButton(tooltip: tr('Retirer'), icon: const Icon(Icons.delete_outline), onPressed: onRetirer),
       ]),
     );
   }
@@ -597,7 +598,7 @@ class _CodeFerme extends StatelessWidget {
         SelectableText('${code.substring(0, 3)} ${code.substring(3)}',
             style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, letterSpacing: 3, color: context.tons.accent)),
         IconButton(
-          tooltip: 'Copier',
+          tooltip: tr('Copier'),
           icon: const Icon(Icons.copy),
           onPressed: () {
             Clipboard.setData(ClipboardData(text: code));

@@ -1,5 +1,5 @@
 // Propriétaire et administrateur : demandes d'adhésion reçues, et code de la ferme à donner au personnel.
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text, InputDecoration;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -12,8 +12,9 @@ import '../data/personnel_paie.dart';
 import '../data/regroupement.dart';
 import 'etats.dart';
 import 'lepus_ui.dart';
+import '../i18n/i18n.dart';
 
-final _date = DateFormat('d MMM à HH:mm', 'fr_FR');
+DateFormat get _date => formatDate('d MMM à HH:mm', "MMM d 'at' HH:mm");
 
 /// Demandes en attente (rien n'est affiché s'il n'y en a pas).
 class DemandesAdhesionCarte extends ConsumerWidget {
@@ -225,14 +226,14 @@ class CodeFermeCarte extends ConsumerWidget {
         ),
         if (code case AsyncData(:final value))
           IconButton(
-            tooltip: 'Copier',
+            tooltip: tr('Copier'),
             icon: const Icon(Icons.copy),
             onPressed: () {
               Clipboard.setData(ClipboardData(text: value));
               afficherMessage(context, 'Code copié.');
             },
           ),
-        IconButton(tooltip: 'Nouveau code', icon: const Icon(Icons.autorenew), onPressed: () => _nouveau(context, ref)),
+        IconButton(tooltip: tr('Nouveau code'), icon: const Icon(Icons.autorenew), onPressed: () => _nouveau(context, ref)),
       ]),
     );
   }

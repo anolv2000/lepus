@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text, InputDecoration;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -11,6 +11,8 @@ import '../data/depots.dart';
 import '../data/regroupement.dart';
 import '../widgets/etats.dart';
 import '../widgets/lepus_ui.dart';
+import '../i18n/i18n.dart';
+import '../widgets/bouton_langue.dart';
 
 class ConnexionPage extends ConsumerStatefulWidget {
   const ConnexionPage({super.key});
@@ -63,11 +65,15 @@ class _ConnexionPageState extends ConsumerState<ConnexionPage> {
   /// Le choix est enregistré dans le compte dès la connexion.
   Widget _boutonTheme() {
     final sombre = context.estSombre;
-    return BoutonRond(
-      icone: sombre ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-      tooltip: sombre ? 'Passer en clair' : 'Passer en sombre',
-      onPressed: () => ref.read(apparenceProvider.notifier).choisir(sombre ? Apparence.clair : Apparence.sombre),
-    );
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      const BoutonLangue(),
+      const SizedBox(width: 10),
+      BoutonRond(
+        icone: sombre ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+        tooltip: tr(sombre ? 'Passer en clair' : 'Passer en sombre'),
+        onPressed: () => ref.read(apparenceProvider.notifier).choisir(sombre ? Apparence.clair : Apparence.sombre),
+      ),
+    ]);
   }
 
   /// « Se connecter » du bandeau : place le curseur dans l'e-mail.
@@ -117,7 +123,7 @@ class _ConnexionPageState extends ConsumerState<ConnexionPage> {
           autofillHints: const [AutofillHints.email],
           textInputAction: TextInputAction.next,
           decoration: const InputDecoration(labelText: 'E-mail', prefixIcon: Icon(Icons.mail_outline)),
-          validator: (v) => (v == null || !v.contains('@')) ? 'Adresse e-mail invalide' : null,
+          validator: (v) => (v == null || !v.contains('@')) ? tr('Adresse e-mail invalide') : null,
         ),
         const SizedBox(height: 14),
         TextFormField(
@@ -129,12 +135,12 @@ class _ConnexionPageState extends ConsumerState<ConnexionPage> {
             labelText: 'Mot de passe',
             prefixIcon: const Icon(Icons.lock_outline),
             suffixIcon: IconButton(
-              tooltip: _masque ? 'Afficher' : 'Masquer',
+              tooltip: tr(_masque ? 'Afficher' : 'Masquer'),
               icon: Icon(_masque ? Icons.visibility : Icons.visibility_off),
               onPressed: () => setState(() => _masque = !_masque),
             ),
           ),
-          validator: (v) => (v == null || v.isEmpty) ? 'Mot de passe requis' : null,
+          validator: (v) => (v == null || v.isEmpty) ? tr('Mot de passe requis') : null,
         ),
         const SizedBox(height: 20),
         FilledButton(

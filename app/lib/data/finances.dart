@@ -7,6 +7,7 @@ import '../app/session.dart';
 import 'depots.dart';
 import 'elevage.dart';
 import 'reproduction.dart';
+import '../i18n/i18n.dart';
 
 // ---------------------------------------------------------------------
 // Modèles
@@ -265,7 +266,7 @@ double? montantLigne({required double? quantite, required double? prix, double? 
 DateTime moisDe(DateTime d) => DateTime(d.year, d.month);
 bool memeMois(DateTime a, DateTime b) => a.year == b.year && a.month == b.month;
 
-final _mois = DateFormat('MMMM yyyy', 'fr_FR');
+DateFormat get _mois => formatDate('MMMM yyyy');
 String moisTexte(DateTime d) {
   final t = _mois.format(d);
   return '${t[0].toUpperCase()}${t.substring(1)}';

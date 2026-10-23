@@ -1,5 +1,5 @@
 // Écrans de gestion : Ventes (et encaissements) et Dépenses.
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text, InputDecoration;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/session.dart';
@@ -15,6 +15,7 @@ import '../widgets/formulaires_finances.dart';
 import '../widgets/formulaires_reproduction.dart';
 import '../widgets/defilant.dart';
 import '../widgets/lepus_ui.dart';
+import '../i18n/i18n.dart';
 
 List<T> _donnees<T>(AsyncValue<List<T>> v) => v.maybeWhen(data: (l) => l, orElse: () => <T>[]);
 
@@ -32,14 +33,14 @@ class _ChoixMois extends StatelessWidget {
     final courant = moisDe(DateTime.now());
     return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
       IconButton(
-          tooltip: 'Mois précédent',
+          tooltip: tr('Mois précédent'),
           onPressed: () => onChange(DateTime(mois.year, mois.month - 1)),
           icon: const Icon(Icons.chevron_left)),
       SizedBox(
           width: 170,
           child: Text(moisTexte(mois), textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium)),
       IconButton(
-          tooltip: 'Mois suivant',
+          tooltip: tr('Mois suivant'),
           onPressed: mois.isBefore(courant) ? () => onChange(DateTime(mois.year, mois.month + 1)) : null,
           icon: const Icon(Icons.chevron_right)),
     ]);

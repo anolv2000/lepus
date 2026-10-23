@@ -1,6 +1,6 @@
 // « Mes fermes » : fermes ouvertes, fermes en attente de validation, demandes d'adhésion,
 // et pour les administrateurs LEPUS, les nouvelles fermes à valider.
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text, InputDecoration;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -14,8 +14,9 @@ import '../widgets/choix_ferme.dart';
 import '../widgets/etats.dart';
 import '../widgets/lepus_ui.dart';
 import '../widgets/logo_ferme.dart';
+import '../i18n/i18n.dart';
 
-final _date = DateFormat('d MMM yyyy', 'fr_FR');
+DateFormat get _date => formatDate('d MMM yyyy', 'MMM d, yyyy');
 
 class FermesPage extends ConsumerStatefulWidget {
   const FermesPage({super.key});
@@ -59,8 +60,8 @@ class _FermesPageState extends ConsumerState<FermesPage> {
       appBar: AppBar(
         title: const Text('Mes fermes'),
         actions: [
-          IconButton(tooltip: 'Actualiser', icon: const Icon(Icons.refresh), onPressed: () => rafraichirCompte(ref)),
-          IconButton(tooltip: 'Se déconnecter', icon: const Icon(Icons.logout), onPressed: () => session.deconnecter()),
+          IconButton(tooltip: tr('Actualiser'), icon: const Icon(Icons.refresh), onPressed: () => rafraichirCompte(ref)),
+          IconButton(tooltip: tr('Se déconnecter'), icon: const Icon(Icons.logout), onPressed: () => session.deconnecter()),
         ],
       ),
       body: compte.when(
@@ -252,7 +253,7 @@ class _DialogueRejoindreState extends ConsumerState<_DialogueRejoindre> {
                 textCapitalization: TextCapitalization.characters,
                 decoration: const InputDecoration(labelText: 'Code de la ferme', helperText: '6 caractères, donnés par le propriétaire'),
                 validator: (v) =>
-                    (v == null || v.replaceAll(RegExp(r'[^A-Za-z0-9]'), '').length != 6) ? 'Le code compte 6 caractères' : null,
+                    (v == null || v.replaceAll(RegExp(r'[^A-Za-z0-9]'), '').length != 6) ? tr('Le code compte 6 caractères') : null,
               ),
               const SizedBox(height: 14),
               DropdownButtonFormField<String>(
@@ -261,7 +262,7 @@ class _DialogueRejoindreState extends ConsumerState<_DialogueRejoindre> {
                 decoration: InputDecoration(labelText: 'Votre rôle', helperText: _role == null ? null : aidesRoles[_role]),
                 items: [for (final r in rolesDemandables) DropdownMenuItem(value: r, child: Text(libellesRoles[r] ?? r))],
                 onChanged: (r) => setState(() => _role = r),
-                validator: (r) => r == null ? 'Choisissez votre rôle' : null,
+                validator: (r) => r == null ? tr('Choisissez votre rôle') : null,
               ),
               const SizedBox(height: 14),
               TextFormField(

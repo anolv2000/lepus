@@ -1,6 +1,6 @@
 // « Reproduction » (maquette « Desktop — Reproduction », déclinée sur les 4 formats) :
 // saillies à palper, femelles gestantes, saillies à vérifier, mises bas récentes.
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text, InputDecoration;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -10,6 +10,7 @@ import '../data/reproduction.dart';
 import '../widgets/etats.dart';
 import '../widgets/formulaires_reproduction.dart';
 import '../widgets/lepus_ui.dart';
+import '../i18n/i18n.dart';
 
 /// Onglets de l'écran : une section, ou toutes.
 enum _Vue { aPalper, gestantes, aVerifier, misesBas, toutes }
@@ -149,7 +150,7 @@ class _ReproductionPageState extends ConsumerState<ReproductionPage> {
           alerte: 'Ni mise bas ni palpation négative : à régulariser',
           couleurAlerte: rouge,
           action: PopupMenuButton<String>(
-            tooltip: 'Régulariser',
+            tooltip: tr('Régulariser'),
             onSelected: (choix) => choix == 'mise_bas'
                 ? ouvrirMiseBas(context, saillieId: s.id, femelle: code(s.femelleId), dateSaillie: s.dateSaillie)
                 : ouvrirPalpation(context, saillieId: s.id, femelle: code(s.femelleId), dateSaillie: s.dateSaillie),

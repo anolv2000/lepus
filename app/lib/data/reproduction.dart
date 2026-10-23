@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../app/session.dart';
 import 'depots.dart';
+import '../i18n/i18n.dart';
 
 // ---------------------------------------------------------------------
 // Modèles
@@ -155,7 +156,7 @@ DateTime? dateOuNull(Object? v) => v == null ? null : DateTime.parse(v as String
 
 String dateIso(DateTime d) => DateFormat('yyyy-MM-dd').format(d);
 
-final _dateCourte = DateFormat('d MMM yyyy', 'fr_FR');
+DateFormat get _dateCourte => formatDate('d MMM yyyy', 'MMM d, yyyy');
 String dateFr(DateTime? d) => d == null ? '' : _dateCourte.format(d);
 
 Color? couleurDepuisHex(String? hex) {

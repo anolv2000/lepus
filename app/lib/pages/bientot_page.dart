@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text, InputDecoration;
 
 import '../app/menu.dart';
+import '../i18n/i18n.dart';
 
 /// Rubrique pas encore construite : ce qu'elle contiendra et quand.
 class BientotPage extends StatelessWidget {

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text, InputDecoration;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -18,6 +18,7 @@ import '../widgets/formulaires_sante_stock.dart';
 import '../widgets/etats.dart';
 import '../widgets/lepus_ui.dart';
 import '../widgets/listes.dart';
+import '../i18n/i18n.dart';
 
 /// « Aujourd'hui » (maquettes v2) : carte vedette des tâches prioritaires, effectifs,
 /// tâches du jour en tuiles, alertes récentes, puis la liste complète des tâches.

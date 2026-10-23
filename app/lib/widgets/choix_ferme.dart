@@ -1,9 +1,10 @@
 // Choix de la ferme à rejoindre (inscription et « Rejoindre une ferme ») : recherche par nom ou localité.
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text, InputDecoration;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/comptes.dart';
 import 'etats.dart';
+import '../i18n/i18n.dart';
 
 class ChoixFermeInscription extends ConsumerWidget {
   const ChoixFermeInscription({super.key, required this.ferme, required this.onChoix});
@@ -18,7 +19,7 @@ class ChoixFermeInscription extends ConsumerWidget {
       loading: () => const Padding(padding: EdgeInsets.symmetric(vertical: 20), child: LinearProgressIndicator()),
       error: (e, _) => EtatErreur(erreur: e, reessayer: () => ref.invalidate(fermesInscriptionProvider)),
       data: (liste) => FormField<FermeInscription>(
-        validator: (_) => ferme == null ? 'Choisissez votre ferme dans la liste' : null,
+        validator: (_) => ferme == null ? tr('Choisissez votre ferme dans la liste') : null,
         builder: (etat) => Autocomplete<FermeInscription>(
           displayStringForOption: (f) => f.libelle,
           optionsBuilder: (v) {

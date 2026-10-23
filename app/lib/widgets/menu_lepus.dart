@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text, InputDecoration;
 
 import '../app/menu.dart';
 import '../app/theme.dart';
 import 'lepus_ui.dart';
+import '../i18n/i18n.dart';
 
 /// Barre latérale (tablette, maquettes « Tablette ») : logo, puis les rubriques par section.
 class MenuLepus extends StatelessWidget {

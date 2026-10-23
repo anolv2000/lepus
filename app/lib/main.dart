@@ -1,6 +1,6 @@
 // LEPUS 2 — Application de gestion d'élevage cunicole (iOS, Web ; Android plus tard).
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text, InputDecoration;
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,8 +10,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/apparence.dart';
 import 'app/config.dart';
+import 'app/langue.dart';
 import 'app/router.dart';
 import 'app/theme.dart';
+import 'i18n/i18n.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,6 +23,9 @@ Future<void> main() async {
   });
   Intl.defaultLocale = 'fr_FR';
   await initializeDateFormatting('fr_FR');
+  await initializeDateFormatting('en_US');
+  // Langue par défaut : celle du téléphone (le compte peut ensuite en imposer une autre)
+  langueDemarrage = Langue.depuisAppareil(WidgetsBinding.instance.platformDispatcher.locale);
 
   if (!Config.estConfiguree) {
     runApp(const ConfigManquante());
@@ -35,6 +40,8 @@ class LepusApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final langue = ref.watch(langueProvider);
+    definirLangue(langue); // avant la reconstruction des écrans
     return MaterialApp.router(
       title: 'LEPUS',
       debugShowCheckedModeBanner: false,
@@ -42,8 +49,8 @@ class LepusApp extends ConsumerWidget {
       darkTheme: themeLepus(),
       themeMode: ref.watch(apparenceProvider).mode,
       routerConfig: ref.watch(routeurProvider),
-      locale: const Locale('fr', 'FR'),
-      supportedLocales: const [Locale('fr', 'FR')],
+      locale: langue.locale,
+      supportedLocales: [for (final l in Langue.values) l.locale],
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,

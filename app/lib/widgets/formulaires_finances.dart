@@ -1,5 +1,5 @@
 // Formulaires de gestion : vente, encaissement, autre recette, dépense, règlement.
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text, InputDecoration;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -12,6 +12,7 @@ import '../data/reproduction.dart';
 import 'etats.dart';
 import 'formulaires_reproduction.dart';
 import 'defilant.dart';
+import '../i18n/i18n.dart';
 
 Future<bool> _ouvrir(BuildContext context, Widget formulaire) async =>
     (await showDialog<bool>(context: context, builder: (_) => formulaire)) ?? false;
@@ -336,7 +337,7 @@ class _LigneVenteWidget extends StatelessWidget {
                 },
               ),
             ),
-            if (onSupprimer != null) IconButton(tooltip: 'Retirer la ligne', onPressed: onSupprimer, icon: const Icon(Icons.close)),
+            if (onSupprimer != null) IconButton(tooltip: tr('Retirer la ligne'), onPressed: onSupprimer, icon: const Icon(Icons.close)),
           ]),
           if (l.avecLapins) ...[
             const SizedBox(height: 12),
@@ -686,7 +687,7 @@ class _LigneDepenseWidget extends StatelessWidget {
                 },
               ),
             ),
-            if (onSupprimer != null) IconButton(tooltip: 'Retirer la ligne', onPressed: onSupprimer, icon: const Icon(Icons.close)),
+            if (onSupprimer != null) IconButton(tooltip: tr('Retirer la ligne'), onPressed: onSupprimer, icon: const Icon(Icons.close)),
           ]),
           const SizedBox(height: 12),
           Padding(

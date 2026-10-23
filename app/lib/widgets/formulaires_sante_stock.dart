@@ -1,6 +1,6 @@
 // Formulaires de santé (soin, investigation, action corrective) et de stock
 // (ration du jour, achat, inventaire, perte, nouveau produit).
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text, InputDecoration;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,6 +13,7 @@ import '../data/sante_stock.dart';
 import 'etats.dart';
 import 'formulaires_reproduction.dart';
 import 'defilant.dart';
+import '../i18n/i18n.dart';
 
 Future<bool> _ouvrir(BuildContext context, Widget formulaire) async =>
     (await showDialog<bool>(context: context, builder: (_) => formulaire)) ?? false;
@@ -97,7 +98,7 @@ class _ChampDateLibre extends StatelessWidget {
             helperText: aide,
             prefixIcon: const Icon(Icons.event),
             suffixIcon: effacable && date != null
-                ? IconButton(tooltip: 'Effacer', icon: const Icon(Icons.close), onPressed: () => onChange(null))
+                ? IconButton(tooltip: tr('Effacer'), icon: const Icon(Icons.close), onPressed: () => onChange(null))
                 : null,
           ),
           child: Text(date == null ? '—' : dateFr(date)),
