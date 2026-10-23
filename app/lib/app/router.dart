@@ -11,6 +11,7 @@ import '../pages/graphiques_page.dart';
 import '../pages/finances_pages.dart';
 import '../pages/inscription_page.dart';
 import '../pages/menu_page.dart';
+import '../pages/nouvelle_ferme_page.dart';
 import '../pages/parametres_page.dart';
 import '../pages/personnel_paie_pages.dart';
 import '../pages/rapports_page.dart';
@@ -33,7 +34,7 @@ final routeurProvider = Provider<GoRouter>((ref) {
       if (!session.connecte) return publique ? null : '/connexion';
       if (publique) return '/fermes';
       final ferme = session.ferme;
-      if (ferme == null) return chemin == '/fermes' ? null : '/fermes';
+      if (ferme == null) return chemin.startsWith('/fermes') ? null : '/fermes';
       // Rubrique non autorisée pour ce rôle (lien ou favori) → accueil
       final r = rubriqueDe(chemin);
       if (r != null && r.roles != null && !r.roles!.contains(ferme.role)) return '/accueil';
@@ -42,7 +43,12 @@ final routeurProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/connexion', builder: (context, etat) => const ConnexionPage()),
       GoRoute(path: '/inscription', builder: (context, etat) => const InscriptionPage()),
-      GoRoute(path: '/fermes', builder: (context, etat) => const FermesPage()),
+      GoRoute(path: '/fermes', builder: (context, etat) => const FermesPage(), routes: [
+        GoRoute(
+          path: 'nouvelle',
+          builder: (context, etat) => NouvelleFermePage(organisationId: etat.uri.queryParameters['organisation']),
+        ),
+      ]),
       ShellRoute(
         builder: (context, etat, enfant) =>
             CadreLepus(route: racineDe(etat.matchedLocation), chemin: etat.matchedLocation, child: enfant),

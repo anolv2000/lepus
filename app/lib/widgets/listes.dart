@@ -98,7 +98,9 @@ class _LigneTache extends StatelessWidget {
 }
 
 /// Alertes non résolues, critiques d'abord.
-class ListeAlertes extends StatelessWidget {
+/// Écran des alertes (maquette « Desktop — Alertes », déclinée sur les 4 formats) :
+/// chiffres par gravité, recherche, onglets Toutes / Critiques / Attention, lignes avec action.
+class ListeAlertes extends StatefulWidget {
   const ListeAlertes({super.key, required this.alertes, this.onTap, this.action});
 
   final List<Alerte> alertes;
@@ -108,36 +110,111 @@ class ListeAlertes extends StatelessWidget {
   final String? Function(Alerte)? action;
 
   @override
+  State<ListeAlertes> createState() => _ListeAlertesState();
+}
+
+class _ListeAlertesState extends State<ListeAlertes> {
+  Gravite? _gravite; // null = toutes
+  String _recherche = '';
+
+  @override
   Widget build(BuildContext context) {
+    final alertes = widget.alertes;
+    final marge = margeContenu(context);
     if (alertes.isEmpty) {
-      return const EtatVide(icone: Icons.verified, message: 'Aucune alerte en cours.');
+      return ListView(padding: EdgeInsets.fromLTRB(marge, 0, marge, 24), children: const [
+        EtatVide(icone: Icons.verified, message: 'Aucune alerte en cours.'),
+      ]);
     }
     final format = DateFormat('d MMM à HH:mm', 'fr_FR');
+    int nb(Gravite g) => alertes.where((a) => a.gravite == g).length;
+    final critiques = nb(Gravite.critique);
+    final derniere = alertes.map((a) => a.creeLe).reduce((a, b) => a.isAfter(b) ? a : b);
+    final affichees = trierAlertes(alertes).where((a) {
+      if (_gravite != null && a.gravite != _gravite) return false;
+      if (_recherche.isEmpty) return true;
+      return '${a.libelleType} ${a.message}'.toLowerCase().contains(_recherche);
+    }).toList();
+
     return ListView(
-      padding: EdgeInsets.fromLTRB(margeContenu(context), 0, margeContenu(context), 24),
+      padding: EdgeInsets.fromLTRB(marge, 0, marge, 24),
       children: [
-        for (final a in trierAlertes(alertes))
-          Card(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(color: couleurGravite(a.gravite), width: a.gravite == Gravite.critique ? 2 : 1),
-            ),
-            child: ListTile(
-              leading: Icon(iconeGravite(a.gravite), color: couleurGravite(a.gravite)),
-              title: Text('${libelleGravite(a.gravite)} · ${a.libelleType}',
-                  style: TextStyle(color: couleurGravite(a.gravite), fontWeight: FontWeight.w600)),
-              subtitle: Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text('${a.message}\n${format.format(a.creeLe)}'),
-              ),
-              isThreeLine: true,
-              trailing: action?.call(a) == null
-                  ? null
-                  : TextButton(onPressed: () => onTap?.call(a), child: Text(action!(a)!)),
-              onTap: onTap == null || action?.call(a) == null ? null : () => onTap!(a),
-            ),
+        BandeauDesktop(
+          image: 'assets/images/tablette.jpg',
+          surtitre: 'Alertes de la ferme',
+          titre: '${alertes.length} alerte${alertes.length > 1 ? 's' : ''} · $critiques critique${critiques > 1 ? 's' : ''}',
+          ligne: 'Dernière mise à jour le ${format.format(derniere)}',
+          chiffres: [
+            ChiffreCle('$critiques', 'critiques', couleur: couleurV2(context, TonV2.rouge)),
+            ChiffreCle('${nb(Gravite.attention)}', 'à surveiller', couleur: couleurV2(context, TonV2.terre)),
+            ChiffreCle('${alertes.where((a) => a.type == 'stock_bas').length}', 'stocks bas'),
+            ChiffreCle('${alertes.where((a) => a.type == 'pesee_manquee').length}', 'pesées manquées'),
+          ],
+        ),
+        BarreOutils(
+          recherche: ChampRecherche(
+            indication: 'Lapin, portée ou produit',
+            onChanged: (v) => setState(() => _recherche = v.trim().toLowerCase()),
           ),
+          onglets: OngletsV2<Gravite?>(
+            valeurs: [
+              (null, 'Toutes (${alertes.length})'),
+              (Gravite.critique, 'Critiques ($critiques)'),
+              (Gravite.attention, 'Attention (${nb(Gravite.attention)})'),
+              if (nb(Gravite.info) > 0) (Gravite.info, 'Info (${nb(Gravite.info)})'),
+            ],
+            choisi: _gravite,
+            onChoix: (g) => setState(() => _gravite = g),
+          ),
+        ),
+        if (affichees.isEmpty) CarteVerre(child: Text('Aucune alerte ne correspond.', style: TextStyle(color: context.tons.texteDoux))),
+        GrilleAdaptative(children: [
+          for (final a in affichees) _LigneAlerte(alerte: a, date: format.format(a.creeLe), action: widget.action?.call(a), onTap: widget.onTap),
+        ]),
       ],
+    );
+  }
+}
+
+class _LigneAlerte extends StatelessWidget {
+  const _LigneAlerte({required this.alerte, required this.date, this.action, this.onTap});
+
+  final Alerte alerte;
+  final String date;
+  final String? action;
+  final ValueChanged<Alerte>? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = alerte;
+    final couleur = switch (a.gravite) {
+      Gravite.critique => couleurV2(context, TonV2.rouge),
+      Gravite.attention => couleurV2(context, TonV2.terre),
+      Gravite.info => couleurV2(context, TonV2.bleu),
+    };
+    final t = context.tons;
+    return CarteVerre(
+      rayon: 16,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      onTap: action == null || onTap == null ? null : () => onTap!(a),
+      child: Row(children: [
+        BulleIcone(icone: iconeGravite(a.gravite), taille: 42, couleur: couleur, fond: couleur.withValues(alpha: 0.12)),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${libelleGravite(a.gravite)} · ${a.libelleType}',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: couleur)),
+            const SizedBox(height: 2),
+            Text(a.message, style: TextStyle(fontSize: 14, height: 1.3, color: Theme.of(context).colorScheme.onSurface)),
+            const SizedBox(height: 2),
+            Text(date, style: TextStyle(fontSize: 12, color: t.texteDiscret)),
+          ]),
+        ),
+        if (action != null) ...[
+          const SizedBox(width: 8),
+          BoutonAction(libelle: action!, onPressed: onTap == null ? null : () => onTap!(a)),
+        ],
+      ]),
     );
   }
 }

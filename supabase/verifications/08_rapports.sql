@@ -46,6 +46,8 @@ insert into public.profils (id, nom, prenom) values
 set local role authenticated;
 select pg_temp.qui(:'P');
 select public.rpc_creer_ferme(gen_random_uuid(), 'Ferme rapports', 'Tori', 'Aizan', 'Cyran') ->> 'ferme_id' as ferme \gset
+-- Nouvelle ferme en attente : validation LEPUS simulée (voir 11_adhesion.sql)
+reset role; update public.fermes set statut = 'active' where id = :'ferme'; set local role authenticated;
 insert into public.membres_ferme (ferme_id, profil_id, role) values (:'ferme', :'AN', 'animalier');
 select public.rpc_enregistrer_personnel(gen_random_uuid(), :'ferme', jsonb_build_object(
   'nom', 'Saffo', 'prenom', 'Olivier', 'fonction_code', 'animalier', 'type_contrat_code', 'salarie',

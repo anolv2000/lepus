@@ -15,6 +15,7 @@ import '../widgets/etats.dart';
 import '../widgets/formulaires_personnel_paie.dart';
 import '../widgets/liens.dart';
 import '../widgets/defilant.dart';
+import '../widgets/demandes_adhesion.dart';
 import '../widgets/lepus_ui.dart';
 
 List<T> _donnees<T>(AsyncValue<List<T>> v) => v.maybeWhen(data: (l) => l, orElse: () => <T>[]);
@@ -68,6 +69,7 @@ class _PersonnelPageState extends ConsumerState<PersonnelPage> {
                   ('${membres.where((m) => m.actif).length}', 'comptes actifs'),
                 ],
               ),
+              DemandesAdhesionCarte(ferme: ferme),
               Padding(
                 padding: const EdgeInsets.only(top: 14),
                 child: Wrap(spacing: 8, runSpacing: 8, children: [

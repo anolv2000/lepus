@@ -60,6 +60,8 @@ set local role authenticated;
 -- ---------------------------------------------------------------------
 select pg_temp.qui(:'P');
 select public.rpc_creer_ferme(gen_random_uuid(), 'Ferme Bénin Lapin', 'Tori-Bossito', 'Aizan', 'Cyran') ->> 'ferme_id' as ferme \gset
+-- Nouvelle ferme en attente : validation LEPUS simulée (voir 11_adhesion.sql)
+reset role; update public.fermes set statut = 'active' where id = :'ferme'; set local role authenticated;
 select pg_temp.verifier(lepus.role_dans(:'ferme') = 'proprietaire', 'Inscription : ferme créée, l''inscrit en est propriétaire');
 
 insert into public.membres_ferme (ferme_id, profil_id, role) values

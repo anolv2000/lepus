@@ -42,6 +42,8 @@ insert into public.profils (id, nom, prenom) values ('90000000-0000-0000-0000-00
 set local role authenticated;
 select pg_temp.qui(:'P');
 select public.rpc_creer_ferme(gen_random_uuid(), 'Ferme graphiques', 'Tori', 'Aizan', 'Cyran') ->> 'ferme_id' as ferme \gset
+-- Nouvelle ferme en attente : validation LEPUS simulée (voir 11_adhesion.sql)
+reset role; update public.fermes set statut = 'active' where id = :'ferme'; set local role authenticated;
 insert into public.membres_ferme (ferme_id, profil_id, role) values (:'ferme', :'AN', 'animalier');
 
 -- Historique : lot de 10 lapins il y a 20 jours, 2 morts il y a 3 jours, 3 vendus hier

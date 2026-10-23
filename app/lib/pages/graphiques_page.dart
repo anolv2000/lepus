@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../app/session.dart';
 import '../app/theme.dart';
@@ -11,7 +13,6 @@ import '../data/finances.dart';
 import '../data/metriques.dart';
 import '../data/rapports.dart';
 import '../widgets/etats.dart';
-import '../widgets/defilant.dart';
 import '../widgets/lepus_ui.dart';
 
 // Couleurs des séries : lisibles sur fond sombre comme sur fond clair.
@@ -27,8 +28,20 @@ class GraphiquesPage extends ConsumerStatefulWidget {
   ConsumerState<GraphiquesPage> createState() => _GraphiquesPageState();
 }
 
+enum _Onglet { effectif, mortalite, production, ventes }
+
+const _libellesOnglets = {
+  _Onglet.effectif: 'Effectif',
+  _Onglet.mortalite: 'Mortalité',
+  _Onglet.production: 'Production',
+  _Onglet.ventes: 'Ventes',
+};
+
+/// Maquette « Graphiques » : bandeau photo + chiffres (bureau), onglets du graphique
+/// et choix de la période sur une ligne (deux barres pleine largeur sur téléphone).
 class _GraphiquesPageState extends ConsumerState<GraphiquesPage> {
   PeriodeGraphique _periode = PeriodeGraphique.mois3;
+  _Onglet _onglet = _Onglet.effectif;
 
   @override
   Widget build(BuildContext context) {
@@ -38,37 +51,87 @@ class _GraphiquesPageState extends ConsumerState<GraphiquesPage> {
     final cle = (ferme: ferme.id, debut: debut, fin: fin);
     final series = ref.watch(seriesProvider(cle));
     final finances = series.maybeWhen(data: (s) => s.finances, orElse: () => false);
-    final onglets = ['Effectif', 'Mortalité', 'Production', if (finances) 'Ventes'];
+    final onglets = [_Onglet.effectif, _Onglet.mortalite, _Onglet.production, if (finances) _Onglet.ventes];
+    final onglet = onglets.contains(_onglet) ? _onglet : _Onglet.effectif;
+    final marge = margeContenu(context);
+    final bureau = context.format == FormatEcran.desktop;
 
-    return DefaultTabController(
-      key: ValueKey(onglets.length),
-      length: onglets.length,
-      child: Column(children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(margeContenu(context), 4, margeContenu(context), 0),
-          child: Defilant(child: SegmentedButton<PeriodeGraphique>(
-            showSelectedIcon: false,
-            segments: [
-              for (final p in PeriodeGraphique.values) ButtonSegment(value: p, label: Text(libellesPeriodesGraphiques[p]!)),
-            ],
-            selected: {_periode},
-            onSelectionChanged: (s) => setState(() => _periode = s.first),
-          )),
-        ),
-        TabBar(isScrollable: true, tabAlignment: TabAlignment.center, tabs: [for (final o in onglets) Tab(text: o)]),
-        Expanded(
-          child: switch (series) {
-            AsyncData(:final value) => TabBarView(children: [
-                _Effectif(value),
-                _Mortalite(value),
-                _Production(value),
-                if (finances) _Ventes(value),
+    final choixOnglet = OngletsV2<_Onglet>(
+      valeurs: [for (final o in onglets) (o, _libellesOnglets[o]!)],
+      choisi: onglet,
+      onChoix: (o) => setState(() => _onglet = o),
+    );
+    final choixPeriode = OngletsV2<PeriodeGraphique>(
+      valeurs: [for (final p in PeriodeGraphique.values) (p, libellesPeriodesGraphiques[p]!)],
+      choisi: _periode,
+      onChoix: (p) => setState(() => _periode = p),
+    );
+
+    return ListView(
+      padding: EdgeInsets.fromLTRB(marge, 4, marge, 28),
+      children: [
+        if (bureau)
+          ActionsRubrique(children: [
+            OutlinedButton.icon(
+              onPressed: () => context.go('/rapports'),
+              icon: const Icon(Icons.ios_share, size: 18),
+              label: const Text('Exporter'),
+            ),
+          ]),
+        if (series case AsyncData(:final value) when value.points.isNotEmpty) _Bandeau(value),
+        LayoutBuilder(builder: (context, c) {
+          if (c.maxWidth >= 760) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(children: [
+                Flexible(flex: 3, child: Align(alignment: Alignment.centerLeft, child: choixOnglet)),
+                const SizedBox(width: 12),
+                Flexible(flex: 2, child: Align(alignment: Alignment.centerRight, child: choixPeriode)),
               ]),
-            AsyncError(:final error) => EtatErreur(erreur: error, reessayer: () => ref.invalidate(seriesProvider(cle))),
-            _ => const Center(child: CircularProgressIndicator()),
-          },
-        ),
-      ]),
+            );
+          }
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            choixPeriode,
+            const SizedBox(height: 10),
+            choixOnglet,
+          ]);
+        }),
+        switch (series) {
+          AsyncData(:final value) => switch (onglet) {
+              _Onglet.effectif => _Effectif(value),
+              _Onglet.mortalite => _Mortalite(value),
+              _Onglet.production => _Production(value),
+              _Onglet.ventes => _Ventes(value),
+            },
+          AsyncError(:final error) => EtatErreur(erreur: error, reessayer: () => ref.invalidate(seriesProvider(cle))),
+          _ => const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
+        },
+      ],
+    );
+  }
+}
+
+/// Bandeau bureau : effectif actuel et évolution depuis le début de la période.
+class _Bandeau extends StatelessWidget {
+  const _Bandeau(this.s);
+  final Series s;
+
+  @override
+  Widget build(BuildContext context) {
+    final premier = s.points.first;
+    final dernier = s.points.last;
+    final ecart = dernier.total - premier.total;
+    return BandeauDesktop(
+      image: 'assets/images/tablette.jpg',
+      surtitre: 'Effectif du cheptel',
+      titre: '${dernier.total} lapins',
+      ligne: '${ecart >= 0 ? '+' : ''}$ecart depuis le ${DateFormat('d MMMM', 'fr_FR').format(premier.debut)}',
+      chiffres: [
+        ChiffreCle('${dernier.reproducteurs}', 'reproducteurs', couleur: couleurV2(context, TonV2.vert)),
+        ChiffreCle('${dernier.sousLaMere}', 'sous la mère', couleur: _violet),
+        ChiffreCle('${dernier.engraissement}', 'en engraissement', couleur: _bleu),
+        ChiffreCle('${s.morts}', 'morts sur la période', couleur: _orange),
+      ],
     );
   }
 }
@@ -86,7 +149,7 @@ class _Effectif extends StatelessWidget {
     final p = s.points;
     if (p.isEmpty) return const EtatVide(icone: Icons.show_chart, message: 'Aucune donnée sur la période.');
     final dernier = p.last;
-    return ListView(padding: EdgeInsets.fromLTRB(margeContenu(context), 0, margeContenu(context), 28), children: [
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _Chiffres([
         ('${dernier.total}', 'lapins aujourd\'hui'),
         ('${dernier.reproducteurs}', 'reproducteurs'),
@@ -116,7 +179,7 @@ class _Mortalite extends StatelessWidget {
     final p = s.points;
     if (p.isEmpty) return const EtatVide(icone: Icons.show_chart, message: 'Aucune donnée sur la période.');
     final taux = s.tauxMortaliteJeunes;
-    return ListView(padding: EdgeInsets.fromLTRB(margeContenu(context), 0, margeContenu(context), 28), children: [
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _Chiffres([
         ('${s.morts}', 'morts sur la période'),
         (pourcentTexte(taux), 'mortalité des jeunes'),
@@ -154,7 +217,7 @@ class _Production extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = s.points;
     if (p.isEmpty) return const EtatVide(icone: Icons.show_chart, message: 'Aucune donnée sur la période.');
-    return ListView(padding: EdgeInsets.fromLTRB(margeContenu(context), 0, margeContenu(context), 28), children: [
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _Chiffres([
         ('${p.fold<int>(0, (a, x) => a + x.misesBas)}', 'mises bas'),
         ('${s.naissances}', 'nés vivants'),
@@ -189,7 +252,7 @@ class _Ventes extends StatelessWidget {
     final p = s.points;
     if (p.isEmpty) return const EtatVide(icone: Icons.show_chart, message: 'Aucune donnée sur la période.');
     final resultat = s.ventes - s.charges;
-    return ListView(padding: EdgeInsets.fromLTRB(margeContenu(context), 0, margeContenu(context), 28), children: [
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _Chiffres([
         (montantTexte(s.ventes), 'ventes'),
         (montantTexte(s.charges), 'charges'),

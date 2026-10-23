@@ -17,21 +17,31 @@ import '../widgets/lepus_ui.dart';
 
 final _jourLong = DateFormat('EEEE d MMMM', 'fr_FR');
 
-class AlimentsPage extends ConsumerWidget {
+/// Période affichée de l'historique (barre d'outils desktop).
+enum _Plage { jours30, jours7, aujourdhui }
+
+class AlimentsPage extends ConsumerStatefulWidget {
   const AlimentsPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AlimentsPage> createState() => _AlimentsPageState();
+}
+
+class _AlimentsPageState extends ConsumerState<AlimentsPage> {
+  _Plage _plage = _Plage.jours30;
+  String _recherche = '';
+
+  @override
+  Widget build(BuildContext context) {
     final ferme = ref.watch(sessionProvider).ferme;
     if (ferme == null) return const SizedBox.shrink();
     final distributions = ref.watch(distributionsProvider(ferme.id));
     final produits = ref.watch(produitsProvider(ferme.id)).maybeWhen(data: (l) => l, orElse: () => const <Produit>[]);
-    final lots = ref.watch(lotsProvider(ferme.id)).maybeWhen(data: (l) => l, orElse: () => const <LotVue>[]);
     final aliments = trierProduits(produits.where((p) => p.actif && p.estAliment));
     final parId = {for (final p in produits) p.id: p};
-    final moi = ref.watch(supabaseProvider).auth.currentUser?.id;
     final maintenant = DateTime.now();
     final aujourdhui = DateTime(maintenant.year, maintenant.month, maintenant.day);
+    final desktop = context.format == FormatEcran.desktop;
 
     return distributions.when(
       loading: () => const Center(child: CircularProgressIndicator()),
@@ -39,30 +49,7 @@ class AlimentsPage extends ConsumerWidget {
       data: (toutes) {
         final jours = grouperParJour(toutes);
         final duJour = jours.where((j) => j.jour == aujourdhui).firstOrNull;
-        final anciens = jours.where((j) => j.jour != aujourdhui).toList();
         final momentsServis = {for (final d in duJour?.distributions ?? const <Distribution>[]) d.moment};
-
-        Widget ligne(Distribution d) {
-          final p = parId[d.produitId];
-          final cible = d.cible == 'lot'
-              ? 'Lot ${lots.where((l) => l.id == d.lotId).firstOrNull?.code ?? '?'}'
-              : libellesCibles[d.cible] ?? '';
-          final annulable = peutAnnulerDistribution(d, ferme.role, moi, maintenant);
-          return LigneV2(
-            icone: d.moment == 'soir' ? Icons.nights_stay_outlined : Icons.wb_sunny_outlined,
-            couleur: couleurV2(context, d.moment == 'soir' ? TonV2.bleu : TonV2.or),
-            titre: '${p?.nom ?? '?'} · ${quantiteTexte(d.quantite, p?.uniteStock ?? 'kg')}',
-            sousTitre: [libellesMoments[d.moment] ?? '', cible].where((t) => t.isNotEmpty).join(' · '),
-            trailing: annulable
-                ? IconButton(
-                    tooltip: 'Annuler cette saisie',
-                    icon: const Icon(Icons.undo),
-                    onPressed: () => _annuler(context, ref, d, p, ferme.id),
-                  )
-                : null,
-          );
-        }
-
         final etatDuJour = momentsServis.contains('matin') && momentsServis.contains('soir')
             ? 'Matin et soir servis aujourd\'hui'
             : maintenant.hour >= 12 && !momentsServis.contains('soir') && momentsServis.isNotEmpty
@@ -70,78 +57,121 @@ class AlimentsPage extends ConsumerWidget {
                 : momentsServis.isEmpty
                     ? 'Rien d\'enregistré aujourd\'hui'
                     : 'Matin servi aujourd\'hui';
+
+        // Historique filtré (période et recherche : barre d'outils desktop)
+        final limite = switch (_plage) {
+          _Plage.jours30 => aujourdhui.subtract(const Duration(days: 30)),
+          _Plage.jours7 => aujourdhui.subtract(const Duration(days: 6)),
+          _Plage.aujourdhui => aujourdhui,
+        };
+        final affiches = jours.where((j) {
+          if (j.jour.isBefore(limite)) return false;
+          if (_recherche.isEmpty) return true;
+          final texte = '${_jourLong.format(j.jour)} ${_totaux(j, parId)}'.toLowerCase();
+          return texte.contains(_recherche);
+        }).toList();
+
+        final servisParJour = aliments.fold<double>(0, (t, p) => t + (p.uniteStock == 'kg' ? p.consommationJour : 0));
+        final servisAujourdhui = duJour == null ? 0.0 : _totalKg(duJour, parId);
         final marge = margeContenu(context);
-        final large = context.format != FormatEcran.telephone;
 
         return RefreshIndicator(
           onRefresh: () => rafraichirSanteStock(ref, ferme.id),
           child: ListView(
             padding: EdgeInsets.fromLTRB(marge, 0, marge, 28),
             children: [
-              Text(etatDuJour,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: momentsServis.isEmpty ? couleurV2(context, TonV2.terre) : context.tons.texteDiscret,
-                  )),
-              const SizedBox(height: 10),
               if (peutMouvementerStock(ferme.role))
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: SizedBox(
-                    width: large ? null : double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: () => ouvrirRation(context),
-                      icon: const Icon(Icons.grass),
-                      label: const Text('Servir des aliments'),
-                    ),
+                ActionsRubrique(children: [
+                  FilledButton.icon(
+                    onPressed: () => ouvrirRation(context),
+                    icon: const Icon(Icons.grass),
+                    label: const Text('Servir des aliments'),
+                  ),
+                ]),
+
+              // Desktop : stock des aliments en bandeau, avec les chiffres du jour
+              BandeauDesktop(
+                image: 'assets/images/aujourdhui.jpg',
+                alignementPhoto: const Alignment(0.6, -0.2),
+                surtitre: 'Stock des aliments',
+                titre: aliments.isEmpty ? 'Aucun aliment' : aliments.take(2).map(_joursTexte).join(' · '),
+                ligne: aliments.take(2).map((p) => p.nom).join(' · '),
+                chiffres: [
+                  for (final p in aliments.take(2))
+                    ChiffreCle(_joursTexte(p), '${_nomCourt(p.nom)} · ${stockTexte(p)}',
+                        couleur: etatStock(p) == EtatStock.ok ? null : couleurV2(context, TonV2.rouge)),
+                  ChiffreCle('${nombreTexte(servisParJour)} kg', 'servis par jour'),
+                  ChiffreCle('${nombreTexte(servisAujourdhui)} kg', 'servi aujourd\'hui',
+                      couleur: servisAujourdhui == 0 ? couleurV2(context, TonV2.terre) : null),
+                ],
+              ),
+
+              if (desktop) ...[
+                BarreOutils(
+                  recherche: ChampRecherche(
+                    indication: 'Date ou type d\'aliment',
+                    onChanged: (v) => setState(() => _recherche = v.trim().toLowerCase()),
+                  ),
+                  onglets: OngletsV2<_Plage>(
+                    valeurs: [
+                      (_Plage.jours30, '30 derniers jours'),
+                      (_Plage.jours7, '7 jours'),
+                      (_Plage.aujourdhui, 'Aujourd\'hui (${duJour?.distributions.length ?? 0})'),
+                    ],
+                    choisi: _plage,
+                    onChoix: (p) => setState(() => _plage = p),
                   ),
                 ),
-
-              // Stock des aliments : tuiles colorées (vert, terre cuite si bas, rouge si rupture)
-              const SizedBox(height: 20),
-              const TitreDeuxTons('Stock', 'des aliments', taille: 17),
-              const SizedBox(height: 10),
-              if (aliments.isEmpty)
-                CarteVerre(child: Text('Aucun aliment dans les produits de la ferme (Stock → Nouveau produit).', style: TextStyle(color: context.tons.texteDoux)))
-              else
-                LayoutBuilder(builder: (context, c) {
-                  final colonnes = c.maxWidth >= 900 ? 4 : (c.maxWidth >= 560 ? 3 : 2);
-                  final largeur = (c.maxWidth - 10 * (colonnes - 1)) / colonnes;
-                  return Wrap(spacing: 10, runSpacing: 10, children: [
-                    for (final p in aliments) SizedBox(width: largeur, child: _TuileAliment(produit: p)),
-                  ]);
-                }),
-
-              // Aujourd'hui
-              const SizedBox(height: 22),
-              TitreDeuxTons('Aujourd\'hui', duJour == null ? '' : _totaux(duJour, parId), taille: 17),
-              const SizedBox(height: 10),
-              if (duJour == null)
-                CarteVerre(child: Text('Aucun aliment servi enregistré aujourd\'hui.', style: TextStyle(color: context.tons.texteDoux)))
-              else
-                GrilleAdaptative(children: [for (final d in duJour.distributions) ligne(d)]),
-
-              // Historique
-              const SizedBox(height: 22),
-              const TitreDeuxTons('30', 'derniers jours', taille: 17),
-              const SizedBox(height: 10),
-              if (anciens.isEmpty) CarteVerre(child: Text('Aucun historique.', style: TextStyle(color: context.tons.texteDoux))),
-              GrilleAdaptative(children: [
-                for (final j in anciens)
+                if (momentsServis.isEmpty)
+                  BandeauInfo(
+                    texte: 'Rien d\'enregistré aujourd\'hui : aucun aliment servi.',
+                    couleur: couleurV2(context, TonV2.terre),
+                    icone: Icons.schedule,
+                  ),
+              ] else ...[
+                Text(etatDuJour,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: momentsServis.isEmpty ? couleurV2(context, TonV2.terre) : context.tons.texteDiscret,
+                    )),
+                // Stock des aliments : tuiles colorées (vert, terre cuite si bas, rouge si rupture)
+                const SizedBox(height: 18),
+                const TitreDeuxTons('Stock', 'des aliments', taille: 17),
+                const SizedBox(height: 10),
+                if (aliments.isEmpty)
                   CarteVerre(
-                    rayon: 16,
-                    padding: EdgeInsets.zero,
-                    child: Theme(
-                      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-                      child: ExpansionTile(
-                        leading: BulleIcone(icone: Icons.grass, taille: 42, fond: context.tons.accent.withValues(alpha: 0.12)),
-                        title: Text(_majuscule(_jourLong.format(j.jour)), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                        subtitle: Text(_totaux(j, parId), style: TextStyle(fontSize: 12, color: context.tons.texteDiscret)),
-                        childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                        children: [for (final d in j.distributions) Padding(padding: const EdgeInsets.only(top: 6), child: ligne(d))],
-                      ),
-                    ),
+                      child: Text('Aucun aliment dans les produits de la ferme (Stock → Nouveau produit).',
+                          style: TextStyle(color: context.tons.texteDoux)))
+                else
+                  LayoutBuilder(builder: (context, c) {
+                    final colonnes = c.maxWidth >= 900 ? 4 : (c.maxWidth >= 560 ? 3 : 2);
+                    final largeur = (c.maxWidth - 10 * (colonnes - 1)) / colonnes;
+                    return Wrap(spacing: 10, runSpacing: 10, children: [
+                      for (final p in aliments) SizedBox(width: largeur, child: _TuileAliment(produit: p)),
+                    ]);
+                  }),
+                const SizedBox(height: 22),
+                const TitreDeuxTons('30', 'derniers jours', taille: 17),
+                const SizedBox(height: 10),
+              ],
+
+              // Une ligne par jour : total en kg ; toucher la ligne montre le détail (et permet d'annuler)
+              if (affiches.isEmpty)
+                CarteVerre(child: Text('Aucun aliment servi sur la période.', style: TextStyle(color: context.tons.texteDoux))),
+              GrilleAdaptative(children: [
+                for (final j in affiches)
+                  LigneV2(
+                    icone: Icons.grass,
+                    titre: j.jour == aujourdhui
+                        ? 'Aujourd\'hui · ${_majuscule(_jourLong.format(j.jour))}'
+                        : _majuscule(_jourLong.format(j.jour)),
+                    sousTitre: _totaux(j, parId),
+                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                      PastilleStatut(texte: '${nombreTexte(_totalKg(j, parId))} kg', couleur: context.tons.accent),
+                      Icon(Icons.chevron_right, color: context.tons.texteDiscret),
+                    ]),
+                    onTap: () => _detailJour(context, ref, j, parId, ferme.id, ferme.role),
                   ),
               ]),
             ],
@@ -151,6 +181,65 @@ class AlimentsPage extends ConsumerWidget {
     );
   }
 }
+
+/// « ≈ 7 j », « Rupture » : jours de stock restants d'un aliment.
+String _joursTexte(Produit p) => p.quantite <= 0 ? 'Rupture' : (p.joursRestants == null ? stockTexte(p) : '≈ ${p.joursRestants} j');
+
+/// « Granulés reproducteurs (Mère Plus) » → « reproducteurs (Mère Plus) ».
+String _nomCourt(String nom) => nom.replaceFirst(RegExp(r'^Granulés\s+', caseSensitive: false), '');
+
+/// Total des aliments servis en kg sur une journée.
+double _totalKg(JourneeAliments j, Map<String, Produit> produits) => j.totalParProduit.entries
+    .where((e) => (produits[e.key]?.uniteStock ?? 'kg') == 'kg')
+    .fold<double>(0, (t, e) => t + e.value);
+
+/// Détail d'une journée : chaque distribution (moment, aliment, quantité), avec annulation.
+Future<void> _detailJour(BuildContext context, WidgetRef ref, JourneeAliments j, Map<String, Produit> parId, String fermeId, String role) =>
+    showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true, // au-dessus de la barre du bas
+      isScrollControlled: true,
+      builder: (_) => Consumer(builder: (feuille, r, _) {
+        final lots = r.watch(lotsProvider(fermeId)).maybeWhen(data: (l) => l, orElse: () => const <LotVue>[]);
+        final moi = r.watch(supabaseProvider).auth.currentUser?.id;
+        final maintenant = DateTime.now();
+        return SafeArea(
+          child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
+              child: Text(_majuscule(_jourLong.format(j.jour)), style: Theme.of(feuille).textTheme.titleLarge),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+              child: Text(_totaux(j, parId), style: TextStyle(color: feuille.tons.texteDiscret)),
+            ),
+            for (final d in j.distributions)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: LigneV2(
+                  icone: d.moment == 'soir' ? Icons.nights_stay_outlined : Icons.wb_sunny_outlined,
+                  couleur: couleurV2(feuille, d.moment == 'soir' ? TonV2.bleu : TonV2.or),
+                  titre: '${parId[d.produitId]?.nom ?? '?'} · ${quantiteTexte(d.quantite, parId[d.produitId]?.uniteStock ?? 'kg')}',
+                  sousTitre: [
+                    libellesMoments[d.moment] ?? '',
+                    d.cible == 'lot' ? 'Lot ${lots.where((l) => l.id == d.lotId).firstOrNull?.code ?? '?'}' : libellesCibles[d.cible] ?? '',
+                  ].where((t) => t.isNotEmpty).join(' · '),
+                  trailing: peutAnnulerDistribution(d, role, moi, maintenant)
+                      ? IconButton(
+                          tooltip: 'Annuler cette saisie',
+                          icon: const Icon(Icons.undo),
+                          onPressed: () async {
+                            Navigator.of(feuille).pop();
+                            await _annuler(context, ref, d, parId[d.produitId], fermeId);
+                          },
+                        )
+                      : null,
+                ),
+              ),
+          ]),
+        );
+      }),
+    );
 
 /// Tuile de stock d'un aliment : jours restants en grand.
 class _TuileAliment extends StatelessWidget {

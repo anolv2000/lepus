@@ -1,6 +1,7 @@
 // « Rapports et exports » : tableau de bord d'une période et exports Excel (CSV).
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../app/session.dart';
 import '../app/theme.dart';
@@ -11,7 +12,6 @@ import '../data/reproduction.dart';
 import '../data/sante_stock.dart';
 import '../widgets/etats.dart';
 import '../widgets/liens.dart';
-import '../widgets/defilant.dart';
 import '../widgets/lepus_ui.dart';
 
 class RapportsPage extends ConsumerStatefulWidget {
@@ -44,25 +44,52 @@ class _RapportsPageState extends ConsumerState<RapportsPage> {
     final (debut, fin) = bornes(_periode, DateTime.now());
     final cle = (ferme: ferme.id, debut: debut, fin: fin);
     final tableau = ref.watch(tableauDeBordProvider(cle));
+    final jeux = [for (final j in jeuxExport) if (!j.finances || litFinances(ferme.role)) j];
 
     return RefreshIndicator(
       onRefresh: () async => ref.invalidate(tableauDeBordProvider(cle)),
       child: ListView(
-        padding: EdgeInsets.fromLTRB(margeContenu(context), 0, margeContenu(context), 28),
+        padding: EdgeInsets.fromLTRB(margeContenu(context), 4, margeContenu(context), 28),
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(0, 14, 0, 4),
-            child: Defilant(child: SegmentedButton<Periode>(
-              showSelectedIcon: false,
-              segments: [for (final p in Periode.values) ButtonSegment(value: p, label: Text(libellesPeriodes[p]!))],
-              selected: {_periode},
-              onSelectionChanged: (s) => setState(() => _periode = s.first),
-            )),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(2, 6, 2, 0),
-            child: Text('Du ${dateFr(debut)} au ${dateFr(fin)}', style: TextStyle(color: context.tons.texteDiscret)),
-          ),
+          ActionsRubrique(children: [
+            PopupMenuButton<JeuExport>(
+              tooltip: 'Exporter en Excel',
+              enabled: _exportEnCours == null,
+              onSelected: (j) => _exporter(ferme.id, j),
+              itemBuilder: (_) => [
+                for (final j in jeux) PopupMenuItem(value: j, child: Text(j.libelle)),
+              ],
+              child: IgnorePointer(
+                child: FilledButton.icon(
+                  onPressed: _exportEnCours == null ? () {} : null,
+                  icon: _exportEnCours != null
+                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.table_view, size: 18),
+                  label: const Text('Exporter en Excel'),
+                ),
+              ),
+            ),
+          ]),
+          if (tableau case AsyncData(:final value)) _Bandeau(t: value, periode: _periode, debut: debut, fin: fin),
+          LayoutBuilder(builder: (context, c) {
+            final onglets = OngletsV2<Periode>(
+              valeurs: [for (final p in Periode.values) (p, libellesPeriodes[p]!)],
+              choisi: _periode,
+              onChoix: (p) => setState(() => _periode = p),
+            );
+            final dates = Text('Du ${dateFr(debut)} au ${dateFr(fin)}', style: TextStyle(color: context.tons.texteDiscret));
+            if (c.maxWidth >= 760) {
+              return Row(children: [
+                Flexible(child: Align(alignment: Alignment.centerLeft, child: onglets)),
+                const SizedBox(width: 16),
+                dates,
+              ]);
+            }
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              onglets,
+              Padding(padding: const EdgeInsets.fromLTRB(2, 8, 2, 0), child: dates),
+            ]);
+          }),
           ...switch (tableau) {
             AsyncData(:final value) => _sections(context, value),
             AsyncError(:final error) => [EtatErreur(erreur: error, reessayer: () => ref.invalidate(tableauDeBordProvider(cle)))],
@@ -72,7 +99,7 @@ class _RapportsPageState extends ConsumerState<RapportsPage> {
           Padding(
             padding: EdgeInsets.zero,
             child: Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final j in jeuxExport.where((j) => !j.finances || litFinances(ferme.role)))
+              for (final j in jeux)
                 OutlinedButton.icon(
                   onPressed: _exportEnCours == null ? () => _exporter(ferme.id, j) : null,
                   icon: _exportEnCours == j.code
@@ -153,6 +180,44 @@ class _RapportsPageState extends ConsumerState<RapportsPage> {
           _Barres(t.depensesParCategorie, format: (v) => montantTexte(v), vide: 'Aucune dépense sur la période.', titre: 'Dépenses par catégorie'),
         ]),
     ];
+  }
+}
+
+/// Bandeau bureau : période, effectif, saillies et chiffres clés (maquette « Rapports »).
+class _Bandeau extends StatelessWidget {
+  const _Bandeau({required this.t, required this.periode, required this.debut, required this.fin});
+  final TableauDeBord t;
+  final Periode periode;
+  final DateTime debut;
+  final DateTime fin;
+
+  @override
+  Widget build(BuildContext context) {
+    final titre = switch (periode) {
+      Periode.mois || Periode.moisPrecedent => () {
+          final m = DateFormat('MMMM', 'fr_FR').format(debut);
+          return 'Rapport ${RegExp('^[aeiouéèh]').hasMatch(m) ? "d'" : 'de '}$m';
+        }(),
+      Periode.trimestre => 'Rapport du trimestre',
+      Periode.annee => 'Rapport de ${debut.year}',
+    };
+    final f = t.finances;
+    final resultat = f == null ? null : t.finance('resultat');
+    return BandeauDesktop(
+      image: 'assets/images/aujourdhui.jpg',
+      surtitre: titre,
+      titre: '${t.effectif('effectif_total')} lapins · ${t.repro('saillies')} saillies',
+      ligne: 'Du ${dateFr(debut)} au ${dateFr(fin)}',
+      chiffres: [
+        ChiffreCle('${t.effectif('effectif_total')}', 'lapins au total'),
+        ChiffreCle('${t.repro('mises_bas')}', 'mises bas'),
+        ChiffreCle('${t.morts('total')}', 'morts', couleur: t.morts('total') > 0 ? couleurV2(context, TonV2.terre) : null),
+        if (resultat != null)
+          ChiffreCle(montantTexte(resultat), 'résultat', couleur: couleurV2(context, resultat < 0 ? TonV2.rouge : TonV2.vert))
+        else
+          ChiffreCle('${t.repro('sevres')}', 'sevrés'),
+      ],
+    );
   }
 }
 

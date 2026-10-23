@@ -2,14 +2,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../app/session.dart';
+import '../app/theme.dart';
+import '../data/comptes.dart';
 import '../data/modeles.dart';
 import '../data/parametres.dart';
+import '../data/personnel_paie.dart';
 import '../data/regroupement.dart';
 import '../widgets/etats.dart';
-import '../widgets/formulaires_reproduction.dart';
 import '../widgets/defilant.dart';
+import '../widgets/demandes_adhesion.dart';
+import '../widgets/formulaires_reproduction.dart';
 import '../widgets/lepus_ui.dart';
 
 List<T> _donnees<T>(AsyncValue<List<T>> v) => v.maybeWhen(data: (l) => l, orElse: () => <T>[]);
@@ -17,47 +22,79 @@ List<T> _donnees<T>(AsyncValue<List<T>> v) => v.maybeWhen(data: (l) => l, orElse
 Future<bool> _ouvrir(BuildContext context, Widget formulaire) async =>
     (await showDialog<bool>(context: context, builder: (_) => formulaire)) ?? false;
 
-class ParametresPage extends ConsumerWidget {
+const _onglets = ['Ferme', 'Délais et seuils', 'Boucles et races', 'Bâtiments', 'Listes'];
+
+/// Maquette « Paramètres de la ferme » : bandeau et chiffres (bureau), onglets v2, cartes blanches.
+class ParametresPage extends ConsumerStatefulWidget {
   const ParametresPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ParametresPage> createState() => _ParametresPageState();
+}
+
+class _ParametresPageState extends ConsumerState<ParametresPage> {
+  int _onglet = 0;
+
+  @override
+  Widget build(BuildContext context) {
     final ferme = ref.watch(sessionProvider).ferme;
     if (ferme == null) return const SizedBox.shrink();
-    return DefaultTabController(
-      length: 5,
-      child: Column(children: [
-        const TabBar(isScrollable: true, tabAlignment: TabAlignment.center, tabs: [
-          Tab(text: 'Ferme'),
-          Tab(text: 'Délais et seuils'),
-          Tab(text: 'Boucles et races'),
-          Tab(text: 'Bâtiments'),
-          Tab(text: 'Listes'),
-        ]),
-        Expanded(
-          child: TabBarView(children: [
-            _OngletFerme(ferme: ferme),
-            _OngletDelais(fermeId: ferme.id),
-            _OngletBoucles(fermeId: ferme.id),
-            _OngletBatiments(fermeId: ferme.id),
-            _OngletListes(fermeId: ferme.id),
-          ]),
+    final marge = margeContenu(context);
+    final bureau = context.format == FormatEcran.desktop;
+    String n<T>(AsyncValue<List<T>> v) => v.maybeWhen(data: (l) => '${l.length}', orElse: () => '…');
+    return ListView(
+      padding: EdgeInsets.fromLTRB(marge, 4, marge, 28),
+      children: [
+        if (bureau)
+          BandeauDesktop(
+            image: 'assets/images/accueil.jpg',
+            surtitre: 'Configuration de la ferme',
+            titre: ferme.localite ?? ferme.nom,
+            ligne: '${ferme.nom} · ${ferme.libelleRole}',
+            chiffres: [
+              ChiffreCle(n(ref.watch(couleursDetailProvider(ferme.id))), 'couleurs de boucle'),
+              ChiffreCle(n(ref.watch(racesProvider(ferme.id))), 'races'),
+              ChiffreCle(n(ref.watch(batimentsDetailProvider(ferme.id))), 'bâtiments'),
+              ChiffreCle(n(ref.watch(valeursListesProvider(ferme.id))), 'valeurs de listes'),
+            ],
+          ),
+        OngletsV2<int>(
+          pleineLargeur: false,
+          valeurs: [for (final (i, o) in _onglets.indexed) (i, o)],
+          choisi: _onglet,
+          onChoix: (i) => setState(() => _onglet = i),
         ),
-      ]),
+        switch (_onglet) {
+          0 => _OngletFerme(ferme: ferme),
+          1 => _OngletDelais(fermeId: ferme.id),
+          2 => _OngletBoucles(fermeId: ferme.id),
+          3 => _OngletBatiments(fermeId: ferme.id),
+          _ => _OngletListes(fermeId: ferme.id),
+        },
+      ],
     );
   }
 }
 
+/// Titre v2 en deux tons : premier mot, puis la suite en vert (or en sombre).
 class _Titre extends StatelessWidget {
   const _Titre(this.texte);
   final String texte;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 6),
-        child: Text(texte.toUpperCase(),
-            style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600, letterSpacing: 1.1)),
-      );
+  Widget build(BuildContext context) {
+    final i = texte.indexOf(' ');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 22, 2, 10),
+      child: Text.rich(
+        TextSpan(children: [
+          TextSpan(text: i < 0 ? texte : '${texte.substring(0, i)} '),
+          if (i >= 0) TextSpan(text: texte.substring(i + 1), style: TextStyle(color: context.tons.accent)),
+        ]),
+        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: -0.3),
+      ),
+    );
+  }
 }
 
 class _Aide extends StatelessWidget {
@@ -66,9 +103,44 @@ class _Aide extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-        child: Text(texte, style: TextStyle(color: Theme.of(context).colorScheme.outline)),
+        padding: const EdgeInsets.fromLTRB(2, 14, 2, 0),
+        child: Text(texte, style: TextStyle(fontSize: 13, height: 1.4, color: context.tons.texteDiscret)),
       );
+}
+
+/// Carte blanche contenant des lignes (séparées par un fin trait).
+class _CarteLignes extends StatelessWidget {
+  const _CarteLignes(this.lignes);
+  final List<Widget> lignes;
+
+  @override
+  Widget build(BuildContext context) => CarteVerre(
+        rayon: 18,
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Column(children: [
+          for (var i = 0; i < lignes.length; i++) ...[
+            if (i > 0) Divider(height: 1, indent: 16, endIndent: 16, color: context.tons.bordure),
+            lignes[i],
+          ],
+        ]),
+      );
+}
+
+/// Valeur d'un paramètre dans une pastille verte (or en sombre).
+class _Pilule extends StatelessWidget {
+  const _Pilule(this.texte, {this.fort = false});
+  final String texte;
+  final bool fort;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tons;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(color: t.accentFond, borderRadius: BorderRadius.circular(20)),
+      child: Text(texte, style: TextStyle(fontSize: 13, fontWeight: fort ? FontWeight.w700 : FontWeight.w600, color: t.accent)),
+    );
+  }
 }
 
 /// Saisie commune : sablier, message, fermeture, rafraîchissement des paramètres.
@@ -95,25 +167,48 @@ mixin _Saisie<T extends ConsumerStatefulWidget> on ConsumerState<T> {
 // Ferme
 // =====================================================================
 
-class _OngletFerme extends StatelessWidget {
+class _OngletFerme extends ConsumerWidget {
   const _OngletFerme({required this.ferme});
   final MaFerme ferme;
 
   @override
-  Widget build(BuildContext context) => ListView(padding: EdgeInsets.fromLTRB(margeContenu(context), 0, margeContenu(context), 28), children: [
-        const _Titre('La ferme'),
-        Card(
-          margin: EdgeInsets.zero,
-          child: ListTile(
-            leading: const Icon(Icons.agriculture),
-            title: Text(ferme.nom),
-            subtitle: Text(ferme.localite ?? 'Localité non renseignée'),
-            trailing: const Icon(Icons.edit_outlined),
-            onTap: () => _ouvrir(context, _FormulaireFerme(ferme: ferme)),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final organisation = ref.watch(monCompteProvider).maybeWhen(
+        data: (c) => c.fermes.where((f) => f.ferme.id == ferme.id).firstOrNull?.organisationId, orElse: () => null);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const _Titre('La ferme'),
+      CarteVerre(
+        rayon: 18,
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: ListTile(
+          leading: BulleIcone(icone: Icons.agriculture),
+          title: Text(ferme.nom),
+          subtitle: Text(ferme.localite ?? 'Localité non renseignée'),
+          trailing: const Icon(Icons.edit_outlined),
+          onTap: () => _ouvrir(context, _FormulaireFerme(ferme: ferme)),
+        ),
+      ),
+      if (peutGererComptes(ferme.role)) ...[
+        const _Titre('Code de la ferme'),
+        CodeFermeCarte(ferme: ferme),
+        const _Aide('Le personnel choisit la ferme dans la liste, saisit ce code et son rôle en créant son compte. '
+            'Vous acceptez ou refusez chaque demande dans Personnel.'),
+      ],
+      if (ferme.role == 'proprietaire' && organisation != null) ...[
+        const _Titre('Autre ferme'),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            onPressed: () => context.push('/fermes/nouvelle?organisation=$organisation'),
+            icon: const Icon(Icons.add_business_outlined),
+            label: const Text('Ajouter une ferme à mon organisation'),
           ),
         ),
-        const _Aide('Les membres et leurs rôles se gèrent dans Personnel › Comptes de l\'application.'),
-      ]);
+        const _Aide('La nouvelle ferme est ouverte tout de suite ; vous en êtes le propriétaire.'),
+      ],
+      const _Aide('Les membres et leurs rôles se gèrent dans Personnel › Comptes de l\'application.'),
+    ]);
+  }
 }
 
 class _FormulaireFerme extends ConsumerStatefulWidget {
@@ -173,28 +268,27 @@ class _OngletDelais extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => ref.watch(parametresDetailProvider(fermeId)).when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
         error: (e, _) => EtatErreur(erreur: e, reessayer: () => ref.invalidate(parametresDetailProvider(fermeId))),
-        data: (parametres) => ListView(padding: EdgeInsets.fromLTRB(margeContenu(context), 0, margeContenu(context), 28), children: [
+        data: (parametres) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const _Aide('Valeurs utilisées pour les tâches, les alertes et la paie. Une valeur modifiée s\'applique à cette ferme '
               'seulement ; « standard » est la valeur recommandée par LEPUS.'),
-          for (final (groupe, liste) in grouperParametres(parametres)) ...[
-            _Titre(groupe),
-            Card(
-              margin: EdgeInsets.zero,
-              child: Column(children: [
-                for (final p in liste)
-                  ListTile(
-                    title: Text(p.libelle),
-                    subtitle: Text(p.personnalise ? 'Standard : ${valeurTexte(p.defaut, p.unite)}' : 'Valeur standard'),
-                    trailing: Text(valeurTexte(p.valeur, p.unite),
-                        style: TextStyle(
-                            fontWeight: FontWeight.w600, color: p.personnalise ? Theme.of(context).colorScheme.primary : null)),
-                    onTap: () => _ouvrir(context, _FormulaireParametre(parametre: p)),
-                  ),
+          GrilleAdaptative(largeurMin: 900, espacement: 18, children: [
+            for (final (groupe, liste) in grouperParametres(parametres))
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                _Titre(groupe),
+                _CarteLignes([
+                  for (final p in liste)
+                    ListTile(
+                      title: Text(p.libelle, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                      subtitle: Text(p.personnalise ? 'Standard : ${valeurTexte(p.defaut, p.unite)}' : 'Valeur standard',
+                          style: TextStyle(fontSize: 12, color: context.tons.texteDiscret)),
+                      trailing: _Pilule(valeurTexte(p.valeur, p.unite), fort: p.personnalise),
+                      onTap: () => _ouvrir(context, _FormulaireParametre(parametre: p)),
+                    ),
+                ]),
               ]),
-            ),
-          ],
+          ]),
         ]),
       );
 }
@@ -274,41 +368,42 @@ class _OngletBoucles extends ConsumerWidget {
     final races = _donnees(ref.watch(racesProvider(fermeId)));
     final nomRace = {for (final r in races) r.id: r.nom};
     return couleurs.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
       error: (e, _) => EtatErreur(erreur: e, reessayer: () => ref.invalidate(couleursDetailProvider(fermeId))),
-      data: (liste) => ListView(padding: EdgeInsets.fromLTRB(margeContenu(context), 0, margeContenu(context), 28), children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 14),
-          child: Wrap(spacing: 8, runSpacing: 8, children: [
-            FilledButton.icon(
-                onPressed: () => _ouvrir(context, const _FormulaireCouleur()), icon: const Icon(Icons.add), label: const Text('Couleur de boucle')),
-            OutlinedButton.icon(
-                onPressed: () => _ouvrir(context, const _FormulaireRace()), icon: const Icon(Icons.add), label: const Text('Race')),
-          ]),
-        ),
+      data: (liste) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const SizedBox(height: 14),
+        ActionsRubrique(children: [
+          FilledButton.icon(
+              onPressed: () => _ouvrir(context, const _FormulaireCouleur()), icon: const Icon(Icons.add), label: const Text('Couleur de boucle')),
+          OutlinedButton.icon(
+              onPressed: () => _ouvrir(context, const _FormulaireRace()), icon: const Icon(Icons.add), label: const Text('Race')),
+        ]),
         const _Aide('Chaque couleur de boucle correspond à une race : la couleur d\'un lapin indique sa race. '
             'Une couleur qui ne sert plus se désactive ; les animaux qui la portent la gardent.'),
         const _Titre('Couleurs de boucle'),
-        if (liste.isEmpty) const ListTile(title: Text('Aucune couleur de boucle.')),
-        for (final c in liste)
-          Card(
-            margin: const EdgeInsets.symmetric(vertical: 3),
-            child: ListTile(
-              leading: CircleAvatar(backgroundColor: couleurHex(c.hex), radius: 14),
-              title: Text(c.nom, style: c.actif ? null : TextStyle(color: Theme.of(context).colorScheme.outline)),
-              subtitle: Text('${nomRace[c.raceId] ?? '?'}${c.actif ? '' : ' · désactivée'}'),
-              trailing: const Icon(Icons.edit_outlined),
-              onTap: () => _ouvrir(context, _FormulaireCouleur(existante: c)),
-            ),
-          ),
+        if (liste.isEmpty)
+          CarteVerre(child: Text('Aucune couleur de boucle.', style: TextStyle(color: context.tons.texteDoux)))
+        else
+          _CarteLignes([
+            for (final c in liste)
+              ListTile(
+                leading: CircleAvatar(backgroundColor: couleurHex(c.hex), radius: 14),
+                title: Text(c.nom, style: c.actif ? null : TextStyle(color: context.tons.texteDiscret)),
+                subtitle: Text('${nomRace[c.raceId] ?? '?'}${c.actif ? '' : ' · désactivée'}'),
+                trailing: Icon(Icons.edit_outlined, color: context.tons.accent),
+                onTap: () => _ouvrir(context, _FormulaireCouleur(existante: c)),
+              ),
+          ]),
         const _Titre('Races'),
-        for (final r in races)
-          ListTile(
-            dense: true,
-            leading: Icon(r.standard ? Icons.lock_outline : Icons.home_outlined, size: 18),
-            title: Text(r.nom),
-            subtitle: Text('${libellesTypesRace[r.type] ?? r.type} · ${r.standard ? 'catalogue LEPUS' : 'propre à votre organisation'}'),
-          ),
+        _CarteLignes([
+          for (final r in races)
+            ListTile(
+              dense: true,
+              leading: Icon(r.standard ? Icons.lock_outline : Icons.home_outlined, size: 18, color: context.tons.texteDiscret),
+              title: Text(r.nom, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+              subtitle: Text('${libellesTypesRace[r.type] ?? r.type} · ${r.standard ? 'catalogue LEPUS' : 'propre à votre organisation'}'),
+            ),
+        ]),
       ]),
     );
   }
@@ -458,22 +553,24 @@ class _OngletBatiments extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => ref.watch(batimentsDetailProvider(fermeId)).when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
         error: (e, _) => EtatErreur(erreur: e, reessayer: () => ref.invalidate(batimentsDetailProvider(fermeId))),
-        data: (batiments) => ListView(padding: EdgeInsets.fromLTRB(margeContenu(context), 0, margeContenu(context), 28), children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 14),
-            child: Wrap(children: [
-              FilledButton.icon(
-                  onPressed: () => _ouvrir(context, const _FormulaireBatiment()), icon: const Icon(Icons.add), label: const Text('Bâtiment')),
-            ]),
-          ),
+        data: (batiments) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const SizedBox(height: 14),
+          ActionsRubrique(children: [
+            FilledButton.icon(
+                onPressed: () => _ouvrir(context, const _FormulaireBatiment()), icon: const Icon(Icons.add), label: const Text('Bâtiment')),
+          ]),
           const _Aide('Les bâtiments servent à cibler les soins et les investigations ; les cages, à ranger les animaux.'),
           if (batiments.isEmpty) const EtatVide(icone: Icons.warehouse_outlined, message: 'Aucun bâtiment enregistré.'),
           for (final b in batiments)
-            Card(
-              margin: const EdgeInsets.only(top: 8),
+            CarteVerre(
+              rayon: 18,
+              padding: EdgeInsets.zero,
+              marge: const EdgeInsets.only(top: 10),
               child: ExpansionTile(
+                shape: const Border(),
+                collapsedShape: const Border(),
                 leading: Icon(Icons.warehouse_outlined, color: b.actif ? null : Theme.of(context).colorScheme.outline),
                 title: Text(b.nom),
                 subtitle: Text([
@@ -652,16 +749,20 @@ class _OngletListes extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => ref.watch(valeursListesProvider(fermeId)).when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
         error: (e, _) => EtatErreur(erreur: e, reessayer: () => ref.invalidate(valeursListesProvider(fermeId))),
-        data: (valeurs) => ListView(padding: EdgeInsets.fromLTRB(margeContenu(context), 0, margeContenu(context), 28), children: [
+        data: (valeurs) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const _Aide('Les valeurs standard (🔒) sont communes à toutes les fermes LEPUS. Ajoutez les vôtres : '
               'elles apparaissent dans les formulaires ; une valeur ajoutée peut être désactivée.'),
           for (final e in listesModifiables.entries)
-            Card(
-              margin: const EdgeInsets.only(top: 8),
+            CarteVerre(
+              rayon: 18,
+              padding: EdgeInsets.zero,
+              marge: const EdgeInsets.only(top: 10),
               child: ExpansionTile(
-                title: Text(e.value),
+                shape: const Border(),
+                collapsedShape: const Border(),
+                title: Text(e.value, style: const TextStyle(fontWeight: FontWeight.w600)),
                 subtitle: Text('${valeurs.where((v) => v.liste == e.key && v.actif).length} valeurs'),
                 children: [
                   for (final v in valeurs.where((v) => v.liste == e.key))

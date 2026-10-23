@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../app/apparence.dart';
 import '../app/session.dart';
 import '../app/theme.dart';
+import '../data/comptes.dart';
 import '../data/depots.dart';
 import '../data/regroupement.dart';
 import '../widgets/etats.dart';
@@ -43,6 +44,7 @@ class _ConnexionPageState extends ConsumerState<ConnexionPage> {
           );
       // Données d'un éventuel utilisateur précédent : relues pour ce compte
       ref.invalidate(mesFermesProvider);
+      ref.invalidate(monCompteProvider);
       ref.invalidate(tachesProvider);
       ref.invalidate(alertesProvider);
       // Le routeur redirige vers le choix de la ferme

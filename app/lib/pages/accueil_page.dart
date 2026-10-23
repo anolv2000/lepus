@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 
 import '../app/session.dart';
 import '../app/theme.dart';
+import '../data/comptes.dart';
 import '../data/depots.dart';
+import '../data/personnel_paie.dart';
 import '../data/elevage.dart';
 import '../data/modeles.dart';
 import '../data/regroupement.dart';
@@ -129,6 +131,7 @@ class _AccueilPageState extends ConsumerState<AccueilPage> {
             onChanged: (v) => setState(() => _recherche = v.trim().toLowerCase()),
           ),
           const SizedBox(height: 14),
+          _BandeauDemandes(ferme: ferme),
           if (_recherche.isNotEmpty) ...[
             _ResultatsRecherche(
               recherche: _recherche,
@@ -508,5 +511,36 @@ Future<void> ouvrirAlerte(BuildContext context, WidgetRef ref, Alerte a, String 
       }
     case 'rappel_soin':
       await _ouvrirRappel(context, ref, a.objetId!, fermeId);
+  }
+}
+
+/// Propriétaire et administrateur : demandes d'adhésion en attente → Personnel.
+class _BandeauDemandes extends ConsumerWidget {
+  const _BandeauDemandes({required this.ferme});
+  final MaFerme ferme;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!peutGererComptes(ferme.role)) return const SizedBox.shrink();
+    final n = ref.watch(demandesRecuesProvider(ferme.id)).maybeWhen(data: (l) => l.length, orElse: () => 0);
+    if (n == 0) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: CarteVerre(
+        surbrillance: true,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        onTap: () => context.go('/personnel'),
+        child: Row(children: [
+          const Icon(Icons.group_add_outlined),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text('$n demande${n > 1 ? 's' : ''} pour rejoindre la ferme',
+                style: const TextStyle(fontWeight: FontWeight.w600)),
+          ),
+          const Text('Voir'),
+          const Icon(Icons.chevron_right),
+        ]),
+      ),
+    );
   }
 }

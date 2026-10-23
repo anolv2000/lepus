@@ -11,19 +11,17 @@ const _uuid = Uuid();
 /// Identifiant d'opération (UUID v7) : rejouer la même saisie ne crée rien en double.
 String nouvelleOperation() => _uuid.v7();
 
-/// Fermes dont l'utilisateur connecté est membre actif.
+/// Fermes ouvertes (validées par LEPUS) dont l'utilisateur connecté est membre actif.
+/// Les fermes en attente de validation et les demandes d'adhésion : monCompteProvider (comptes.dart).
 final mesFermesProvider = FutureProvider<List<MaFerme>>((ref) async {
   final client = ref.watch(supabaseProvider);
-  final uid = client.auth.currentUser?.id;
-  if (uid == null) return [];
-  final lignes = await client
-      .from('membres_ferme')
-      .select('role, fermes(id, nom, localite)')
-      .eq('profil_id', uid)
-      .eq('actif', true)
-      .isFilter('annule_le', null);
-  final fermes = lignes.map(MaFerme.depuisMembre).toList()..sort((a, b) => a.nom.compareTo(b.nom));
-  return fermes;
+  if (client.auth.currentUser == null) return [];
+  final j = Map<String, dynamic>.from(await client.rpc('rpc_mes_fermes') as Map);
+  return [
+    for (final f in (j['fermes'] as List? ?? const []).cast<Map<String, dynamic>>())
+      if (f['statut'] == 'active')
+        MaFerme(id: f['id'] as String, nom: f['nom'] as String, localite: f['localite'] as String?, role: f['role'] as String),
+  ];
 });
 
 /// Tâches à faire de la ferme (vue v_taches_a_faire).

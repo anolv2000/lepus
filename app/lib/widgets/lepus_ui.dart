@@ -959,3 +959,259 @@ class ChampRecherche extends StatelessWidget {
     );
   }
 }
+
+// ---------------------------------------------------------------------
+// Écrans v2 (maquettes du 22/10) : actions, bandeau desktop, chiffres,
+// onglets en pilule, barre recherche + onglets
+// ---------------------------------------------------------------------
+
+/// Actions principales d'une rubrique (« Servir des aliments », « Saillie »…) :
+/// à droite sur grand écran, pleine largeur sur téléphone.
+class ActionsRubrique extends StatelessWidget {
+  const ActionsRubrique({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    if (children.isEmpty) return const SizedBox.shrink();
+    if (context.format == FormatEcran.telephone) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Row(children: [
+          for (var i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(width: 10), Expanded(child: children[i])],
+        ]),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Align(alignment: Alignment.centerRight, child: Wrap(spacing: 10, runSpacing: 10, children: children)),
+    );
+  }
+}
+
+/// Chiffre clé (valeur en couleur, libellé discret).
+class ChiffreCle {
+  const ChiffreCle(this.valeur, this.libelle, {this.couleur});
+  final String valeur;
+  final String libelle;
+  final Color? couleur;
+}
+
+/// Carte de chiffres clés sur une ligne, séparés par de fins traits.
+class CarteChiffres extends StatelessWidget {
+  const CarteChiffres(this.chiffres, {super.key, this.hauteur, this.taille = 26});
+
+  final List<ChiffreCle> chiffres;
+  final double? hauteur;
+  final double taille;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tons;
+    return SizedBox(
+      height: hauteur,
+      child: CarteVerre(
+        rayon: 20,
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Row(children: [
+          for (var i = 0; i < chiffres.length; i++)
+            Expanded(
+              child: Container(
+                decoration: BoxDecoration(border: i < chiffres.length - 1 ? Border(right: BorderSide(color: t.bordure)) : null),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(chiffres[i].valeur,
+                        style: TextStyle(fontSize: taille, fontWeight: FontWeight.w600, color: chiffres[i].couleur ?? t.accent)),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(chiffres[i].libelle,
+                      maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, height: 1.3, color: t.texteDiscret)),
+                ]),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Bandeau des maquettes « Desktop » : carte vedette (photo) et carte de 4 chiffres côte à côte.
+/// Sur les autres formats, rien (les maquettes téléphone, tablette et laptop n'en ont pas).
+class BandeauDesktop extends StatelessWidget {
+  const BandeauDesktop({
+    super.key,
+    required this.image,
+    required this.surtitre,
+    required this.titre,
+    this.ligne,
+    this.chiffres = const [],
+    this.alignementPhoto = const Alignment(0, -0.3),
+  });
+
+  final String image;
+  final String surtitre;
+  final String titre;
+  final String? ligne;
+  final List<ChiffreCle> chiffres;
+  final Alignment alignementPhoto;
+
+  @override
+  Widget build(BuildContext context) {
+    if (context.format != FormatEcran.desktop) return const SizedBox.shrink();
+    const hauteur = 150.0;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Row(children: [
+        Expanded(
+          child: CarteVedette(
+            image: image,
+            hauteur: hauteur,
+            largeurPhoto: 0.55,
+            alignementPhoto: alignementPhoto,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+              Text(surtitre, style: const TextStyle(fontSize: 14, color: Color(0xFFCFE3D7))),
+              const SizedBox(height: 4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(titre, maxLines: 1, style: const TextStyle(fontSize: 32, height: 1.05, fontWeight: FontWeight.w700, color: Colors.white)),
+              ),
+              if (ligne != null) ...[
+                const SizedBox(height: 6),
+                Text(ligne!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, color: Color(0xFFE6F0EA))),
+              ],
+            ]),
+          ),
+        ),
+        if (chiffres.isNotEmpty) ...[
+          const SizedBox(width: 16),
+          Expanded(child: CarteChiffres(chiffres, hauteur: hauteur, taille: 28)),
+        ],
+      ]),
+    );
+  }
+}
+
+/// Onglets v2 : conteneur blanc, onglet choisi teinté de vert (or en sombre).
+/// [pleineLargeur] : onglets de même largeur (téléphone) ; sinon largeur du texte, défilement si besoin.
+class OngletsV2<T> extends StatelessWidget {
+  const OngletsV2({super.key, required this.valeurs, required this.choisi, required this.onChoix, this.pleineLargeur});
+
+  final List<(T, String)> valeurs;
+  final T choisi;
+  final ValueChanged<T> onChoix;
+
+  /// null : pleine largeur sur téléphone si 4 onglets au plus.
+  final bool? pleineLargeur;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tons;
+    final sombre = context.estSombre;
+    final plein = pleineLargeur ?? (context.format == FormatEcran.telephone && valeurs.length <= 4);
+    Widget onglet((T, String) v) {
+      final actif = v.$1 == choisi;
+      return Semantics(
+        selected: actif,
+        button: true,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: () => onChoix(v.$1),
+          child: Container(
+            height: 40,
+            alignment: Alignment.center,
+            padding: EdgeInsets.symmetric(horizontal: plein ? 4 : 18),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              color: actif ? (sombre ? t.accentFond : const Color(0x212B5E48)) : Colors.transparent,
+              border: actif ? Border.all(color: sombre ? t.accent : const Color(0x732B5E48), width: 1.5) : null,
+            ),
+            child: Text(v.$2,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: plein ? 13 : 14,
+                  fontWeight: FontWeight.w600,
+                  color: actif ? t.accent : t.texteDiscret,
+                )),
+          ),
+        ),
+      );
+    }
+
+    final contenu = plein
+        ? Row(children: [
+            for (var i = 0; i < valeurs.length; i++) ...[if (i > 0) const SizedBox(width: 4), Expanded(child: onglet(valeurs[i]))],
+          ])
+        : SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              for (var i = 0; i < valeurs.length; i++) ...[if (i > 0) const SizedBox(width: 4), onglet(valeurs[i])],
+            ]),
+          );
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: t.verre,
+        borderRadius: BorderRadius.circular(14),
+        border: sombre ? Border.all(color: t.bordure) : null,
+        boxShadow: ombreCarte(context, flou: 20, y: 8),
+      ),
+      child: Material(type: MaterialType.transparency, child: contenu),
+    );
+  }
+}
+
+/// Recherche et onglets : côte à côte sur grand écran, l'un sous l'autre sinon.
+class BarreOutils extends StatelessWidget {
+  const BarreOutils({super.key, this.recherche, this.onglets});
+
+  final Widget? recherche;
+  final Widget? onglets;
+
+  @override
+  Widget build(BuildContext context) {
+    final elements = [?recherche, ?onglets];
+    if (elements.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: LayoutBuilder(builder: (context, c) {
+        if (c.maxWidth >= 760 && recherche != null && onglets != null) {
+          return Row(children: [
+            Expanded(child: recherche!),
+            const SizedBox(width: 12),
+            ConstrainedBox(constraints: BoxConstraints(maxWidth: c.maxWidth * 0.6), child: onglets!),
+          ]);
+        }
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (var i = 0; i < elements.length; i++) ...[if (i > 0) const SizedBox(height: 10), elements[i]],
+        ]);
+      }),
+    );
+  }
+}
+
+/// Bandeau d'information teinté (ex. « Rien d'enregistré aujourd'hui »).
+class BandeauInfo extends StatelessWidget {
+  const BandeauInfo({super.key, required this.texte, required this.couleur, this.icone = Icons.info_outline});
+
+  final String texte;
+  final Color couleur;
+  final IconData icone;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(color: couleur.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(14)),
+        child: Row(children: [
+          Icon(icone, size: 18, color: couleur),
+          const SizedBox(width: 10),
+          Expanded(child: Text(texte, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: couleur))),
+        ]),
+      );
+}
