@@ -1,20 +1,23 @@
--- =====================================================================
--- LEPUS 2 — Nommer un administrateur LEPUS (valide les nouvelles fermes).
--- À lancer une fois dans l'éditeur SQL de Supabase (projet lepus-dev,
--- puis production), après avoir créé son compte dans l'application.
--- Remplacer l'adresse ci-dessous par celle du compte.
--- =====================================================================
+-- Profil
+insert into public.profils (id, nom, prenom, email)
+select id, 'Aizan', 'Cyran', lower(email) from auth.users
+where lower(email) = 'anolv2000@gmail.com'
+on conflict (id) do update set nom = 'Aizan', prenom = 'Cyran';
+
+-- Propriétaire de toutes les fermes de test
+insert into public.membres_ferme (ferme_id, profil_id, role)
+select f.id, u.id, 'proprietaire'
+from public.fermes f, auth.users u
+where lower(u.email) = 'anolv2000@gmail.com'
+on conflict (ferme_id, profil_id) do update set role = 'proprietaire', actif = true;
+
+-- Administrateur LEPUS
 insert into public.administrateurs_lepus (profil_id)
-select u.id from auth.users u
-where lower(u.email) = lower('VOTRE-EMAIL@exemple.com')
+select id from auth.users where lower(email) = 'anolv2000@gmail.com'
 on conflict do nothing;
 
--- Le profil doit exister (il est créé à la première ferme ou demande) ; sinon :
-insert into public.profils (id, nom, prenom, email)
-select u.id, coalesce(u.raw_user_meta_data ->> 'nom', 'À compléter'), coalesce(u.raw_user_meta_data ->> 'prenom', 'À compléter'), lower(u.email)
-from auth.users u where lower(u.email) = lower('VOTRE-EMAIL@exemple.com')
-on conflict (id) do nothing;
-
 -- Vérification
-select p.prenom, p.nom, p.email, a.ajoute_le
-from public.administrateurs_lepus a join public.profils p on p.id = a.profil_id;
+select f.nom, f.statut, m.role from public.membres_ferme m
+join public.fermes f on f.id = m.ferme_id
+join auth.users u on u.id = m.profil_id
+where lower(u.email) = 'anolv2000@gmail.com';

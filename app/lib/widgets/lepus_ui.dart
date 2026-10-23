@@ -288,13 +288,24 @@ class TitreDeuxTons extends StatelessWidget {
   final double taille;
 
   @override
-  Widget build(BuildContext context) => Text.rich(
-        TextSpan(children: [
-          TextSpan(text: '$debut '),
-          TextSpan(text: fin, style: TextStyle(color: context.tons.accent)),
-        ]),
-        style: TextStyle(fontSize: taille, fontWeight: FontWeight.w600, letterSpacing: -0.3),
-      );
+  Widget build(BuildContext context) {
+    // Traduit la phrase entière (l'ordre des mots change en anglais), puis colore le dernier mot.
+    var (premier, dernier) = (debut, fin);
+    if (langueActive != Langue.fr) {
+      final phrase = traduire('$debut $fin');
+      final i = phrase.lastIndexOf(' ');
+      if (phrase != '$debut $fin' && i > 0) {
+        (premier, dernier) = (phrase.substring(0, i), phrase.substring(i + 1));
+      }
+    }
+    return Text.rich(
+      TextSpan(children: [
+        TextSpan(text: '$premier '),
+        TextSpan(text: dernier, style: TextStyle(color: context.tons.accent)),
+      ]),
+      style: TextStyle(fontSize: taille, fontWeight: FontWeight.w600, letterSpacing: -0.3),
+    );
+  }
 }
 
 /// Bulle ronde d'icône (vert pâle en clair).
