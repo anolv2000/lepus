@@ -12,6 +12,8 @@ import '../widgets/formulaires_sante_stock.dart';
 import '../widgets/defilant.dart';
 import '../widgets/lepus_ui.dart';
 import '../i18n/i18n.dart';
+import '../data/abattage.dart';
+import '../widgets/abattage.dart';
 
 List<T> _donnees<T>(AsyncValue<List<T>> v) => v.maybeWhen(data: (l) => l, orElse: () => <T>[]);
 
@@ -464,7 +466,10 @@ class _StockPageState extends ConsumerState<StockPage> {
         final ruptures = actifs.where((p) => etatStock(p) == EtatStock.rupture).length;
         final marge = margeContenu(context);
         return RefreshIndicator(
-          onRefresh: () => rafraichirSanteStock(ref, ferme.id),
+          onRefresh: () async {
+            rafraichirCongelateur(ref, ferme.id);
+            await rafraichirSanteStock(ref, ferme.id);
+          },
           child: ListView(
             padding: EdgeInsets.fromLTRB(marge, 0, marge, 28),
             children: [
@@ -501,22 +506,27 @@ class _StockPageState extends ConsumerState<StockPage> {
                     ButtonSegment(value: 'aliments', label: Text('Aliments')),
                     ButtonSegment(value: 'sante', label: Text('Santé')),
                     ButtonSegment(value: 'autres', label: Text('Autres')),
+                    ButtonSegment(value: 'congelateur', icon: Icon(Icons.ac_unit), label: Text('Congélateur')),
                   ],
                   selected: {_filtre},
                   onSelectionChanged: (s) => setState(() => _filtre = s.first),
                 )),
               ),
-              if (liste.isEmpty)
-                const EtatVide(icone: Icons.inventory_2, message: 'Aucun produit dans cette catégorie.'),
-              GrilleAdaptative(children: [
-                for (final p in liste)
-                  _CarteProduit(
-                    produit: p,
-                    lots: lotsFab.where((l) => l.produitId == p.id && l.quantite > 0).toList(),
-                    maintenant: maintenant,
-                    role: role,
-                  ),
-              ]),
+              if (_filtre == 'congelateur')
+                const SectionCongelateur()
+              else ...[
+                if (liste.isEmpty)
+                  const EtatVide(icone: Icons.inventory_2, message: 'Aucun produit dans cette catégorie.'),
+                GrilleAdaptative(children: [
+                  for (final p in liste)
+                    _CarteProduit(
+                      produit: p,
+                      lots: lotsFab.where((l) => l.produitId == p.id && l.quantite > 0).toList(),
+                      maintenant: maintenant,
+                      role: role,
+                    ),
+                ]),
+              ],
             ],
           ),
         );

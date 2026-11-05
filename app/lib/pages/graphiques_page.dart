@@ -1,4 +1,4 @@
-// « Graphiques » : évolution de l'effectif, mortalité, production, ventes.
+// « Graphiques » : évolution de l'effectif, mortalité, production, portées, ventes.
 import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
@@ -8,10 +8,14 @@ import 'package:go_router/go_router.dart';
 
 import '../app/session.dart';
 import '../app/theme.dart';
+import '../data/croissance.dart';
+import '../data/elevage.dart';
 import '../data/finances.dart';
 import '../data/metriques.dart';
 import '../data/rapports.dart';
+import '../data/reproduction.dart';
 import '../widgets/etats.dart';
+import '../widgets/graphique_poids.dart';
 import '../widgets/lepus_ui.dart';
 import '../i18n/i18n.dart';
 
@@ -28,12 +32,13 @@ class GraphiquesPage extends ConsumerStatefulWidget {
   ConsumerState<GraphiquesPage> createState() => _GraphiquesPageState();
 }
 
-enum _Onglet { effectif, mortalite, production, ventes }
+enum _Onglet { effectif, mortalite, production, portees, ventes }
 
 const _libellesOnglets = {
   _Onglet.effectif: 'Effectif',
   _Onglet.mortalite: 'Mortalité',
   _Onglet.production: 'Production',
+  _Onglet.portees: 'Portées',
   _Onglet.ventes: 'Ventes',
 };
 
@@ -51,10 +56,10 @@ class _GraphiquesPageState extends ConsumerState<GraphiquesPage> {
     final cle = (ferme: ferme.id, debut: debut, fin: fin);
     final series = ref.watch(seriesProvider(cle));
     final finances = series.maybeWhen(data: (s) => s.finances, orElse: () => false);
-    final onglets = [_Onglet.effectif, _Onglet.mortalite, _Onglet.production, if (finances) _Onglet.ventes];
+    final onglets = [_Onglet.effectif, _Onglet.mortalite, _Onglet.production, _Onglet.portees, if (finances) _Onglet.ventes];
     final onglet = onglets.contains(_onglet) ? _onglet : _Onglet.effectif;
     final marge = margeContenu(context);
-    final bureau = context.format == FormatEcran.desktop;
+    final bureau = context.grandEcran;
 
     final choixOnglet = OngletsV2<_Onglet>(
       valeurs: [for (final o in onglets) (o, _libellesOnglets[o]!)],
@@ -96,12 +101,16 @@ class _GraphiquesPageState extends ConsumerState<GraphiquesPage> {
             choixOnglet,
           ]);
         }),
+        if (onglet == _Onglet.portees)
+          _Portees(fermeId: ferme.id, debut: debut, fin: fin)
+        else
         switch (series) {
           AsyncData(:final value) => switch (onglet) {
               _Onglet.effectif => _Effectif(value),
               _Onglet.mortalite => _Mortalite(value),
               _Onglet.production => _Production(value),
               _Onglet.ventes => _Ventes(value),
+              _Onglet.portees => const SizedBox.shrink(),
             },
           AsyncError(:final error) => EtatErreur(erreur: error, reessayer: () => ref.invalidate(seriesProvider(cle))),
           _ => const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
@@ -282,6 +291,118 @@ class _Ventes extends StatelessWidget {
         etiquettes: [for (final x in p) s.etiquette(x)],
       ),
     ]);
+  }
+}
+
+/// Évolution des portées nées sur la période : croissance, taille, poids au sevrage.
+/// Calculé à partir des portées et des pesées (lisibles par tous les rôles).
+class _Portees extends ConsumerWidget {
+  const _Portees({required this.fermeId, required this.debut, required this.fin});
+  final String fermeId;
+  final DateTime debut;
+  final DateTime fin;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final portees = ref.watch(porteesProvider(fermeId));
+    final pesees = ref.watch(peseesProvider(fermeId));
+    final animaux = ref.watch(animauxProvider(fermeId)).maybeWhen(data: (l) => l, orElse: () => const <Animal>[]);
+    final ageSevrage = ref.watch(parametresProvider(fermeId)).maybeWhen(data: (p) => (p['age_sevrage'] ?? 30).round(), orElse: () => 30);
+
+    return switch ((portees, pesees)) {
+      (AsyncError(:final error), _) || (_, AsyncError(:final error)) => EtatErreur(
+          erreur: error,
+          reessayer: () {
+            ref.invalidate(porteesProvider(fermeId));
+            ref.invalidate(peseesProvider(fermeId));
+          }),
+      (AsyncData(value: final lp), AsyncData(value: final lpe)) => () {
+          final debutJour = DateTime(debut.year, debut.month, debut.day);
+          final liste = lp.where((p) => !p.dateNaissance.isBefore(debutJour) && !p.dateNaissance.isAfter(fin)).toList()
+            ..sort((a, b) => a.dateNaissance.compareTo(b.dateNaissance));
+          if (liste.isEmpty) return const EtatVide(icone: Icons.child_friendly, message: 'Aucune portée née sur la période.');
+          final suivis = {for (final p in liste) p.id: suiviPoids(lpe, porteeId: p.id, naissance: p.dateNaissance)};
+          final meres = {for (final a in animaux) a.id: a};
+
+          // Chiffres de la période
+          final nesVivants = liste.fold<int>(0, (t, p) => t + p.nesVivants);
+          final morts = liste.fold<int>(0, (t, p) => t + p.morts);
+          final poidsSevrage = [
+            for (final p in liste)
+              if (peseeAvant(suivis[p.id]!, ageSevrage + 3) case final x? when x.ageJours >= ageSevrage - 10) x.poidsMoyenKg,
+          ];
+          final gains = [for (final p in liste) ?gainMoyen(suivis[p.id]!)];
+          double? moyenne(List<double> v) => v.isEmpty ? null : v.reduce((a, b) => a + b) / v.length;
+          final poidsSevrageMoyen = moyenne(poidsSevrage);
+          final gainMoyenPeriode = moyenne(gains);
+
+          // Courbes : les 6 portées pesées les plus récentes
+          final pesees6 = liste.where((p) => suivis[p.id]!.isNotEmpty).toList().reversed.take(6).toList().reversed.toList();
+          final races = <String, int>{};
+          for (final p in pesees6) {
+            final r = meres[p.mereId]?.raceId;
+            if (r != null) races[r] = (races[r] ?? 0) + 1;
+          }
+          final race = races.isEmpty ? null : (races.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).first.key;
+          final reference = race == null
+              ? const <(int, double)>[]
+              : ref.watch(courbeCroissanceProvider(race)).maybeWhen(data: (c) => c, orElse: () => const <(int, double)>[]);
+
+          // Barres : les 12 dernières portées
+          final dernieres = liste.length > 12 ? liste.sublist(liste.length - 12) : liste;
+          final etiquettes = [for (final p in dernieres) formatDate('dd/MM', 'MM/dd').format(p.dateNaissance)];
+
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _Chiffres([
+              ('${liste.length}', liste.length > 1 ? 'portées nées' : 'portée née'),
+              (nombreCourt(nesVivants / liste.length), 'nés vivants par portée'),
+              (pourcentTexte(nesVivants > 0 ? morts / nesVivants : null), 'mortalité sous la mère'),
+              (poidsSevrageMoyen == null ? '—' : poidsTexte(poidsSevrageMoyen), 'poids moyen au sevrage'),
+              (gainMoyenPeriode == null ? '—' : '${gainMoyenPeriode.round()} g/j', 'gain moyen quotidien'),
+            ]),
+            const SizedBox(height: 12),
+            GraphiquePoids(
+              titre: 'Croissance des portées',
+              aide: 'Poids moyen des lapereaux selon l\'âge (6 portées pesées les plus récentes)'
+                  '${reference.isEmpty ? '' : ' ; pointillés : poids attendu'}',
+              courbes: [
+                for (final (i, p) in pesees6.indexed)
+                  CourbePoids('${meres[p.mereId]?.code ?? p.code} · ${formatDate('dd/MM', 'MM/dd').format(p.dateNaissance)}',
+                      couleursPortees[i % couleursPortees.length], suivis[p.id]!),
+              ],
+              reference: reference,
+            ),
+            _Graphique(
+              titre: 'Taille des portées',
+              aide: 'Par date de naissance (12 dernières portées de la période)',
+              barres: true,
+              series: [
+                _Serie('Nés vivants', _bleu, [for (final p in dernieres) p.nesVivants.toDouble()]),
+                _Serie('Vivants ou sevrés', couleurV2(context, TonV2.vert), [for (final p in dernieres) (p.effectif + p.sevres).toDouble()]),
+                _Serie('Morts sous la mère', _rouge, [for (final p in dernieres) p.morts.toDouble()]),
+              ],
+              etiquettes: etiquettes,
+            ),
+            _Graphique(
+              titre: 'Poids moyen au sevrage',
+              aide: 'Dernière pesée avant J${ageSevrage + 3} (0 si la portée n\'a pas été pesée à cet âge)',
+              barres: true,
+              series: [
+                _Serie('Poids au sevrage', _orange, [
+                  for (final p in dernieres)
+                    if (peseeAvant(suivis[p.id]!, ageSevrage + 3) case final x? when x.ageJours >= ageSevrage - 10)
+                      x.poidsMoyenKg
+                    else
+                      0,
+                ]),
+              ],
+              etiquettes: etiquettes,
+              formatY: poidsTexte,
+            ),
+          ]);
+        }(),
+      _ => const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
+    };
   }
 }
 

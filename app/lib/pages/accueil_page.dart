@@ -19,6 +19,7 @@ import '../widgets/etats.dart';
 import '../widgets/lepus_ui.dart';
 import '../widgets/listes.dart';
 import '../i18n/i18n.dart';
+import '../widgets/abattage.dart';
 
 /// « Aujourd'hui » (maquettes v2) : carte vedette des tâches prioritaires, effectifs,
 /// tâches du jour en tuiles, alertes récentes, puis la liste complète des tâches.
@@ -74,7 +75,7 @@ class _AccueilPageState extends ConsumerState<AccueilPage> {
         mainAxisAlignment: large ? MainAxisAlignment.center : MainAxisAlignment.spaceBetween,
         children: [
           Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            const Text('Aujourd\'hui', style: TextStyle(fontSize: 13, color: Color(0xFFCFE3D7))),
+            Text('Aujourd\'hui', style: TextStyle(fontSize: 13, color: context.estSombre ? const Color(0xFFCFE3D7) : vertVif)),
             const SizedBox(height: 4),
             Text(
               taches.isLoading
@@ -93,7 +94,7 @@ class _AccueilPageState extends ConsumerState<AccueilPage> {
           ]),
           if (!large)
             Material(
-              color: const Color(0xFFF5EFE6),
+              color: const Color(0xFFF4F7F5),
               shape: const StadiumBorder(),
               child: InkWell(
                 customBorder: const StadiumBorder(),
@@ -338,11 +339,15 @@ class _TuileTache extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tons;
     final sombre = context.estSombre;
-    final texte = enRetard ? (sombre ? const Color(0xFFF0C9A8) : const Color(0xFF6E3D1C)) : t.surAccent;
+    final texte = enRetard ? (sombre ? const Color(0xFFF0C9A8) : const Color(0xFF8A3A12)) : t.surAccent;
     final bulle = Container(
       width: horizontale ? 38 : 34,
       height: horizontale ? 38 : 34,
-      decoration: BoxDecoration(shape: BoxShape.circle, color: sombre ? const Color(0x22FFFFFF) : const Color(0xB3FFFFFF)),
+      // Clair (v2) : bulle vert vif sur la carte vert nuit, blanche sur la carte orange (retard)
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: sombre ? const Color(0x22FFFFFF) : (enRetard ? const Color(0xBFFFFFFF) : const Color(0x387BE08A)),
+      ),
       child: Center(child: IconeTache(tache.type, size: 18, color: texte)),
     );
     final textes = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -355,7 +360,8 @@ class _TuileTache extends StatelessWidget {
       rayon: 18,
       padding: EdgeInsets.all(horizontale ? 14 : 12),
       surbrillance: true,
-      couleur: enRetard ? terreCuite : null,
+      nuit: true,
+      couleur: enRetard ? (sombre ? terreCuite : orangeLepus) : null,
       onTap: onTap,
       child: horizontale
           ? Row(children: [bulle, const SizedBox(width: 12), Expanded(child: textes)])
@@ -465,6 +471,21 @@ Future<void> ouvrirTache(BuildContext context, WidgetRef ref, Tache t, String fe
   }
   if (t.objetType == 'intervention' && t.type == 'soin') {
     await _ouvrirRappel(context, ref, t.objetId!, fermeId);
+    return;
+  }
+  if (t.objetType == 'lot' && t.type == 'abattage') {
+    try {
+      final lots = await ref.read(lotsProvider(fermeId).future);
+      final l = lots.where((x) => x.id == t.objetId).firstOrNull;
+      if (!context.mounted) return;
+      if (l == null || !l.actif || l.effectif == 0) {
+        afficherMessage(context, 'Ce lot n\'a plus de lapins : actualisez les tâches (↻).', erreur: true);
+        return;
+      }
+      await ouvrirAbattage(context, l);
+    } catch (e) {
+      if (context.mounted) afficherMessage(context, 'Impossible d\'ouvrir la tâche : $e', erreur: true);
+    }
     return;
   }
   afficherMessage(context, 'La saisie « ${t.titre} » arrive dans une prochaine étape.');

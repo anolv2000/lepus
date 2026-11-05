@@ -23,6 +23,7 @@ class Animal {
     this.couleurNom,
     this.couleurHex,
     this.raceNom,
+    this.raceId,
     this.robe,
     this.statutReproductif,
     this.lapereauxSousMere,
@@ -39,6 +40,7 @@ class Animal {
   final String? couleurNom;
   final String? couleurHex;
   final String? raceNom;
+  final String? raceId;
   final String? robe;
   final String? statutReproductif; // vide, saillie, gestante, allaitante (femelles)
   final int? lapereauxSousMere;
@@ -59,6 +61,7 @@ class Animal {
         couleurNom: couleur?['nom'] as String?,
         couleurHex: couleur?['couleur_affichage'] as String?,
         raceNom: race,
+        raceId: a['race_id'] as String?,
         robe: a['robe'] as String?,
         statutReproductif: statut?['statut_reproductif'] as String?,
         lapereauxSousMere: (statut?['lapereaux_sous_mere'] as num?)?.toInt(),
@@ -125,6 +128,8 @@ class PorteeVue {
     required this.nesMorts,
     required this.effectif,
     required this.statut,
+    this.morts = 0,
+    this.sevres = 0,
   });
 
   final String id;
@@ -135,6 +140,8 @@ class PorteeVue {
   final int nesMorts;
   final int effectif;
   final String statut; // allaitement, sevree, perdue
+  final int morts; // morts sous la mère (après la naissance)
+  final int sevres;
 
   factory PorteeVue.depuisJson(Map<String, dynamic> j) => PorteeVue(
         id: j['portee_id'] as String,
@@ -145,6 +152,8 @@ class PorteeVue {
         nesMorts: (j['nes_morts'] as num).toInt(),
         effectif: (j['effectif'] as num).toInt(),
         statut: j['statut'] as String,
+        morts: (j['morts'] as num?)?.toInt() ?? 0,
+        sevres: (j['sevres'] as num?)?.toInt() ?? 0,
       );
 }
 
@@ -288,7 +297,7 @@ final porteesProvider = FutureProvider.family<List<PorteeVue>, String>((ref, fer
   final lignes = await ref
       .watch(supabaseProvider)
       .from('v_effectif_portee')
-      .select('portee_id, code, mere_id, date_naissance, nes_vivants, nes_morts, effectif, statut')
+      .select('portee_id, code, mere_id, date_naissance, nes_vivants, nes_morts, effectif, statut, morts, sevres')
       .eq('ferme_id', fermeId)
       .order('date_naissance', ascending: false);
   return lignes.map(PorteeVue.depuisJson).toList();

@@ -28,14 +28,23 @@ FormatEcran formatDe(double largeur) => largeur < 700
 extension FormatDuContexte on BuildContext {
   FormatEcran get format => formatDe(MediaQuery.sizeOf(this).width);
   bool get estSombre => Theme.of(this).brightness == Brightness.dark;
+
+  /// Laptop ou desktop (maquettes v2 « L2 » et « D2 » : même contenu, bandeaux et barres d'outils).
+  bool get grandEcran => format == FormatEcran.laptop || format == FormatEcran.desktop;
 }
 
 /// Ombres douces des cartes v2 (rien en sombre).
 List<BoxShadow>? ombreCarte(BuildContext context, {double flou = 26, double y = 10}) =>
     context.estSombre ? null : [BoxShadow(color: context.tons.ombre, blurRadius: flou, offset: Offset(0, y))];
 
-/// Halo lumineux des éléments choisis (vert en clair, or en sombre).
+/// Halo lumineux des éléments choisis (vert vif et ombre nuit en clair, or en sombre).
 List<BoxShadow> halo(BuildContext context, {Color? couleur}) {
+  if (!context.estSombre && couleur == null) {
+    return const [
+      BoxShadow(color: Color(0x407BE08A), blurRadius: 12),
+      BoxShadow(color: Color(0x3810241F), blurRadius: 18, offset: Offset(0, 8)),
+    ];
+  }
   final c = couleur ?? (context.estSombre ? orLepus : vertLepus2);
   return [
     BoxShadow(color: c.withValues(alpha: context.estSombre ? 0.3 : 0.35), blurRadius: 12),
@@ -65,7 +74,7 @@ class LogoLepus extends StatelessWidget {
       fontWeight: sombre ? FontWeight.w500 : FontWeight.w600,
       letterSpacing: -taille * 0.02,
       height: 1.1,
-      color: surVert ? const Color(0xFFF5EFE6) : Theme.of(context).colorScheme.onSurface,
+      color: surVert ? Colors.white : Theme.of(context).colorScheme.onSurface,
     );
     final couleurS = surVert ? const Color(0xFFE2C98E) : t.logoS;
     return Semantics(
@@ -108,12 +117,17 @@ class CarteVerre extends StatelessWidget {
     this.onTap,
     this.marge,
     this.couleur,
+    this.nuit = false,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
   final double rayon;
   final bool surbrillance;
+
+  /// Clair (v2) : carte mise en avant en vert nuit, textes blancs (tâches du jour).
+  /// Sinon, une carte mise en avant reste blanche, cerclée de vert vif.
+  final bool nuit;
   final VoidCallback? onTap;
   final EdgeInsetsGeometry? marge;
 
@@ -131,9 +145,14 @@ class CarteVerre extends StatelessWidget {
     final Border? bord;
     final List<BoxShadow>? ombres;
     if (surbrillance) {
-      fond = couleur != null ? couleur!.withValues(alpha: 0.22) : t.accentFond;
-      bord = Border.all(color: sombre ? (couleur ?? t.accent) : const Color(0xF2FFFFFF), width: sombre ? 1.5 : 1);
+      final enNuit = !sombre && couleur == null && nuit;
+      fond = couleur != null
+          ? couleur!.withValues(alpha: sombre ? 0.22 : 0.16)
+          : (sombre || enNuit ? t.accentFond : t.verre);
+      bord = Border.all(
+          color: sombre ? (couleur ?? t.accent) : (couleur == null ? t.accentBordure : const Color(0xF2FFFFFF)), width: sombre ? 1.5 : 1);
       ombres = halo(context, couleur: couleur);
+      if (enNuit) contenu = SurNuit(child: contenu);
     } else {
       fond = t.verre;
       bord = sombre ? Border.all(color: t.bordure) : null;
@@ -143,6 +162,40 @@ class CarteVerre extends StatelessWidget {
       margin: marge,
       decoration: BoxDecoration(color: fond, borderRadius: forme, border: bord, boxShadow: ombres),
       child: Material(type: MaterialType.transparency, child: contenu),
+    );
+  }
+}
+
+/// Contenu posé sur le vert nuit (cartes mises en avant, cadre) : textes blancs, accent vert vif.
+class SurNuit extends StatelessWidget {
+  const SurNuit({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    if (theme.brightness == Brightness.dark) return child;
+    final t = context.tons;
+    return Theme(
+      data: theme.copyWith(
+        colorScheme: theme.colorScheme.copyWith(onSurface: Colors.white, onSurfaceVariant: const Color(0xCCFFFFFF), primary: vertVif),
+        iconTheme: theme.iconTheme.copyWith(color: Colors.white),
+        textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: vertVif)),
+        extensions: [
+          t.copyWith(
+            accent: vertVif,
+            verre: const Color(0x14FFFFFF),
+            bordure: const Color(0x24FFFFFF),
+            texteDoux: const Color(0xD9FFFFFF),
+            texteDiscret: const Color(0xB3FFFFFF),
+          ),
+        ],
+      ),
+      child: DefaultTextStyle.merge(
+        style: const TextStyle(color: Colors.white),
+        child: IconTheme.merge(data: const IconThemeData(color: Colors.white), child: child),
+      ),
     );
   }
 }
@@ -231,7 +284,7 @@ class AvatarInitiales extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: sombre ? t.verre : t.accentFond,
-        border: Border.all(color: sombre ? t.accentBordure : const Color(0xF2FFFFFF), width: sombre ? 1.5 : 1),
+        border: Border.all(color: t.accentBordure, width: sombre ? 1.5 : 1),
         boxShadow: sombre ? null : halo(context),
       ),
       child: Text(initiales(texte),
@@ -376,7 +429,13 @@ class DisqueDecor extends StatelessWidget {
         child: Container(
           width: taille,
           height: taille,
-          decoration: BoxDecoration(shape: BoxShape.circle, color: context.tons.pale),
+          // Clair (v2) : halo vert vif qui s'efface vers le bord
+          decoration: context.estSombre
+              ? BoxDecoration(shape: BoxShape.circle, color: context.tons.pale)
+              : const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(colors: [Color(0x4D7BE08A), Color(0x007BE08A)]),
+                ),
         ),
       );
 }
@@ -400,14 +459,17 @@ class CarteVedette extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fond = context.tons.heros;
+    final sombre = context.estSombre;
+    // Clair (v2) : dégradé sapin → nuit, photo fondue dans un vert profond
+    final fond = sombre ? context.tons.heros : const Color(0xFF163A31);
     return Container(
       height: hauteur,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: fond,
+        color: sombre ? fond : null,
+        gradient: sombre ? null : const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [sapinLepus, nuitLepus]),
         borderRadius: BorderRadius.circular(22),
-        boxShadow: context.estSombre ? null : [BoxShadow(color: fond.withValues(alpha: 0.25), blurRadius: 34, offset: const Offset(0, 16))],
+        boxShadow: sombre ? null : const [BoxShadow(color: Color(0x4710241F), blurRadius: 34, offset: Offset(0, 16))],
       ),
       child: Stack(fit: StackFit.expand, children: [
         Align(
@@ -423,7 +485,7 @@ class CarteVedette extends StatelessWidget {
         ),
         DecoratedBox(
           decoration: BoxDecoration(
-            gradient: LinearGradient(colors: [fond, fond, fond.withValues(alpha: 0)], stops: const [0, 0.42, 0.75]),
+            gradient: LinearGradient(colors: [fond, fond, fond.withValues(alpha: 0)], stops: const [0, 0.42, 0.74]),
           ),
         ),
         Padding(padding: const EdgeInsets.all(20), child: child),
@@ -474,7 +536,8 @@ class BarreNavigation extends StatelessWidget {
       height: sombre ? 70 : 68,
       padding: const EdgeInsets.symmetric(horizontal: 4),
       decoration: BoxDecoration(
-        color: t.barre,
+        color: sombre ? t.barre : null,
+        gradient: sombre ? null : degradeNuit,
         borderRadius: forme,
         border: sombre ? Border.all(color: t.bordure) : null,
       ),
@@ -494,7 +557,7 @@ class BarreNavigation extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           borderRadius: forme,
-          boxShadow: sombre ? null : const [BoxShadow(color: Color(0x241E2D26), blurRadius: 34, offset: Offset(0, 14))],
+          boxShadow: sombre ? null : const [BoxShadow(color: Color(0x4D10241F), blurRadius: 34, offset: Offset(0, 14))],
         ),
         child: ClipRRect(
           borderRadius: forme,
@@ -516,7 +579,7 @@ class _EntreeBarre extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tons;
     final sombre = context.estSombre;
-    final couleur = actif ? (sombre ? t.accent : t.surAccent) : t.texteDiscret;
+    final couleur = actif ? (sombre ? t.accent : vertVif) : (sombre ? t.texteDiscret : const Color(0xB8FFFFFF));
     return Semantics(
       button: true,
       selected: actif,
@@ -529,10 +592,10 @@ class _EntreeBarre extends StatelessWidget {
             height: 54,
             decoration: actif
                 ? BoxDecoration(
-                    color: sombre ? t.accentFond.withValues(alpha: 0.6) : t.accentFond,
+                    color: sombre ? t.accentFond.withValues(alpha: 0.6) : const Color(0x1FFFFFFF),
                     borderRadius: BorderRadius.circular(18),
-                    border: sombre ? null : Border.all(color: t.accentBordure),
-                    boxShadow: sombre ? null : halo(context),
+                    border: sombre ? null : Border.all(color: const Color(0x667BE08A)),
+                    boxShadow: sombre ? null : const [BoxShadow(color: Color(0x4D7BE08A), blurRadius: 12)],
                   )
                 : null,
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -633,7 +696,7 @@ class TuileMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tons;
     final sombre = context.estSombre;
-    final couleur = actif ? t.accent : (sombre ? t.texteDoux : const Color(0xFF1D2A24));
+    final couleur = actif ? (sombre ? t.accent : t.surAccent) : (sombre ? t.texteDoux : const Color(0xFF3E4A44));
     final forme = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(18),
       side: BorderSide(color: actif ? t.accentBordure : (sombre ? t.bordure : Colors.transparent)),
@@ -731,7 +794,7 @@ class BandeauRubrique extends StatelessWidget {
       largeurPhoto: 0.55,
       alignementPhoto: alignementPhoto,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-        Text(surtitre, style: const TextStyle(fontSize: 13, color: Color(0xFFCFE3D7))),
+        Text(surtitre, style: TextStyle(fontSize: 13, color: context.estSombre ? const Color(0xFFCFE3D7) : vertVif)),
         const SizedBox(height: 4),
         FittedBox(
           fit: BoxFit.scaleDown,
@@ -1033,7 +1096,7 @@ class CarteChiffres extends StatelessWidget {
 }
 
 /// Bandeau des maquettes « Desktop » : carte vedette (photo) et carte de 4 chiffres côte à côte.
-/// Sur les autres formats, rien (les maquettes téléphone, tablette et laptop n'en ont pas).
+/// Laptop et desktop seulement (les maquettes téléphone et tablette n'en ont pas).
 class BandeauDesktop extends StatelessWidget {
   const BandeauDesktop({
     super.key,
@@ -1054,7 +1117,7 @@ class BandeauDesktop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (context.format != FormatEcran.desktop) return const SizedBox.shrink();
+    if (!context.grandEcran) return const SizedBox.shrink();
     const hauteur = 150.0;
     return Padding(
       padding: const EdgeInsets.only(bottom: 18),
@@ -1066,7 +1129,7 @@ class BandeauDesktop extends StatelessWidget {
             largeurPhoto: 0.55,
             alignementPhoto: alignementPhoto,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-              Text(surtitre, style: const TextStyle(fontSize: 14, color: Color(0xFFCFE3D7))),
+              Text(surtitre, style: TextStyle(fontSize: 14, color: context.estSombre ? const Color(0xFFCFE3D7) : vertVif)),
               const SizedBox(height: 4),
               FittedBox(
                 fit: BoxFit.scaleDown,
@@ -1089,7 +1152,7 @@ class BandeauDesktop extends StatelessWidget {
   }
 }
 
-/// Onglets v2 : conteneur blanc, onglet choisi teinté de vert (or en sombre).
+/// Onglets v2 : conteneur blanc, onglet choisi en vert nuit (or en sombre).
 /// [pleineLargeur] : onglets de même largeur (téléphone) ; sinon largeur du texte, défilement si besoin.
 class OngletsV2<T> extends StatelessWidget {
   const OngletsV2({super.key, required this.valeurs, required this.choisi, required this.onChoix, this.pleineLargeur});
@@ -1120,8 +1183,9 @@ class OngletsV2<T> extends StatelessWidget {
             padding: EdgeInsets.symmetric(horizontal: plein ? 4 : 18),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(10),
-              color: actif ? (sombre ? t.accentFond : const Color(0x212B5E48)) : Colors.transparent,
-              border: actif ? Border.all(color: sombre ? t.accent : const Color(0x732B5E48), width: 1.5) : null,
+              color: actif ? t.accentFond : Colors.transparent,
+              border: actif && sombre ? Border.all(color: t.accent, width: 1.5) : null,
+              boxShadow: actif && !sombre ? const [BoxShadow(color: Color(0x477BE08A), blurRadius: 10)] : null,
             ),
             child: Text(v.$2,
                 maxLines: 1,
@@ -1129,7 +1193,7 @@ class OngletsV2<T> extends StatelessWidget {
                 style: TextStyle(
                   fontSize: plein ? 13 : 14,
                   fontWeight: FontWeight.w600,
-                  color: actif ? t.accent : t.texteDiscret,
+                  color: actif ? (sombre ? t.accent : t.surAccent) : t.texteDoux,
                 )),
           ),
         ),

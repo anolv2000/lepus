@@ -1,2 +1,5 @@
 .DS_Store
 ios.log
+
+# Clé de signature Android (à sauvegarder ailleurs, jamais dans Git)
+cles/

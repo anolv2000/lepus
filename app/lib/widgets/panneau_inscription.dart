@@ -47,7 +47,7 @@ class PanneauInscription extends StatelessWidget {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 stops: [0, 0.22, 0.5, 0.86],
-                colors: [Color(0x802B5E48), Color(0x002B5E48), Color(0x002B5E48), Color(0xEB1F4A38)],
+                colors: [Color(0x8024524A), Color(0x0024524A), Color(0x0024524A), Color(0xEB10241F)],
               ),
             ),
           ),
@@ -58,7 +58,7 @@ class PanneauInscription extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF5EFE6),
+                  color: const Color(0xFFF4F7F5),
                   borderRadius: BorderRadius.circular(14),
                   boxShadow: const [BoxShadow(color: Color(0x2E0F231B), blurRadius: 24, offset: Offset(0, 10))],
                 ),

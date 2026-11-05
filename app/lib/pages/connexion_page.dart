@@ -596,7 +596,7 @@ class _CarteModule extends StatelessWidget {
                 const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                  decoration: BoxDecoration(color: const Color(0xE6F5EFE6), borderRadius: BorderRadius.circular(15)),
+                  decoration: BoxDecoration(color: const Color(0xE6F4F7F5), borderRadius: BorderRadius.circular(15)),
                   child: Text('Découvrir ›', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: vert)),
                 ),
               ],

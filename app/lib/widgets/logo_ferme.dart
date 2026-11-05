@@ -37,7 +37,7 @@ class LogoFerme extends ConsumerWidget {
       width: taille,
       height: taille,
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(shape: BoxShape.circle, color: t.accentFond, border: Border.all(color: t.bordure)),
+      decoration: BoxDecoration(shape: BoxShape.circle, color: context.estSombre ? t.accentFond : t.pale, border: Border.all(color: t.bordure)),
       child: octets != null
           ? Image.memory(octets!.octets, fit: BoxFit.cover)
           : url != null

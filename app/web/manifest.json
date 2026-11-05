@@ -1,11 +1,11 @@
 {
-    "name": "lepus",
-    "short_name": "lepus",
+    "name": "LEPUS",
+    "short_name": "LEPUS",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#F5EFE6",
+    "theme_color": "#2B5E48",
+    "description": "LEPUS — gestion d'élevage cunicole",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

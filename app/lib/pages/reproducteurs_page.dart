@@ -4,8 +4,10 @@ import 'package:go_router/go_router.dart';
 
 import '../app/session.dart';
 import '../app/theme.dart';
+import '../data/elevage.dart';
 import '../data/reproduction.dart';
 import '../widgets/etats.dart';
+import '../widgets/formulaires_elevage.dart';
 import '../widgets/formulaires_reproduction.dart';
 import '../widgets/defilant.dart';
 import '../widgets/lepus_ui.dart';
@@ -56,6 +58,14 @@ class _ReproducteursPageState extends ConsumerState<ReproducteursPage> {
           child: ListView(
             padding: EdgeInsets.fromLTRB(marge, 0, marge, 28),
             children: [
+              if (peutAjouterReproducteur(ferme.role))
+                ActionsRubrique(children: [
+                  FilledButton.icon(
+                    onPressed: () => ouvrirAjoutReproducteur(context),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Ajouter un reproducteur'),
+                  ),
+                ]),
               BandeauRubrique(
                 image: 'assets/images/cheptel.jpg',
                 alignementPhoto: const Alignment(0, -0.55),
@@ -145,6 +155,7 @@ class FicheAnimalPage extends ConsumerWidget {
           }),
       (AsyncData(value: final la), AsyncData(value: final ls)) => _Fiche(
           animalId: animalId,
+          role: ferme.role,
           animaux: {for (final a in la) a.id: a},
           saillies: ls.where((s) => s.femelleId == animalId || s.maleId == animalId).toList(),
           portees: {for (final p in portees.maybeWhen(data: (l) => l, orElse: () => const <PorteeVue>[])) p.id: p},
@@ -155,9 +166,10 @@ class FicheAnimalPage extends ConsumerWidget {
 }
 
 class _Fiche extends StatelessWidget {
-  const _Fiche({required this.animalId, required this.animaux, required this.saillies, required this.portees});
+  const _Fiche({required this.animalId, required this.role, required this.animaux, required this.saillies, required this.portees});
 
   final String animalId;
+  final String role;
   final Map<String, Animal> animaux;
   final List<SaillieVue> saillies;
   final Map<String, PorteeVue> portees;
@@ -285,6 +297,15 @@ class _Fiche extends StatelessWidget {
           onPressed: () => ouvrirMiseBas(context, saillieId: enCours.id, femelle: a.code, dateSaillie: enCours.dateSaillie),
           icon: const Icon(Icons.child_friendly),
           label: const Text('Mise bas'),
+        ),
+      if (motifsSortiePour(role).isNotEmpty)
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(foregroundColor: couleurV2(context, TonV2.rouge)),
+          onPressed: () async {
+            if (await ouvrirSortieReproducteur(context, a) && context.mounted) context.go('/reproducteurs');
+          },
+          icon: const Icon(Icons.logout),
+          label: const Text('Retirer du cheptel'),
         ),
     ]);
 

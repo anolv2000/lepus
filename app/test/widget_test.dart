@@ -130,6 +130,37 @@ void main() {
       await tester.tap(find.text('Alertes'));
       expect(choisie?.route, '/alertes');
     });
+
+    testWidgets('barre latérale grand écran : Cheptel, section Ferme, utilisateur', (tester) async {
+      tester.view.physicalSize = const Size(1200, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        builder: (context, enfant) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(0.5)),
+          child: enfant!,
+        ),
+        home: Scaffold(
+          body: SizedBox(
+            width: 236,
+            child: MenuLepus(
+              rubriques: rubriquesPour('proprietaire'),
+              routeActive: '/reproducteurs',
+              ferme: 'Ferme Bénin Lapin',
+              role: 'Propriétaire',
+              large: true,
+              nomUtilisateur: 'Cyran Aizan',
+              initiales: 'CA',
+              onChoix: (_) {},
+            ),
+          ),
+        ),
+      ));
+      expect(find.text('Cheptel'), findsOneWidget);
+      expect(find.text('FERME'), findsOneWidget);
+      expect(find.text('Cyran Aizan'), findsOneWidget);
+      expect(find.text('CA'), findsOneWidget);
+    });
   });
 
   group('Écrans', () {

@@ -12,15 +12,14 @@ import '../data/modeles.dart';
 import '../data/regroupement.dart';
 import '../widgets/etats.dart';
 import '../widgets/lepus_ui.dart';
-import '../widgets/logo_ferme.dart';
 import '../widgets/menu_lepus.dart';
 import '../i18n/i18n.dart';
 import '../widgets/bouton_langue.dart';
 
 /// Largeur maximale du contenu (laptop, desktop), comme les maquettes.
 double largeurContenu(FormatEcran f) => switch (f) {
-      FormatEcran.desktop => 1600,
-      FormatEcran.laptop => 1240,
+      FormatEcran.desktop => 1560,
+      FormatEcran.laptop => 1200,
       _ => double.infinity,
     };
 
@@ -36,6 +35,13 @@ double largeurContenu(FormatEcran f) => switch (f) {
 
 DateFormat get _jourEntete => formatDate('EEEE d MMMM', 'EEEE, MMMM d');
 
+/// Prénom et nom de l'utilisateur (inscription), sinon le prénom tiré de l'e-mail.
+String nomCompletDe(SessionLepus session) {
+  final m = session.utilisateur?.userMetadata;
+  final nom = m?['nom'];
+  return [prenomDe(session), if (nom is String) nom.trim()].where((x) => x.isNotEmpty).join(' ');
+}
+
 /// Prénom de l'utilisateur (inscription), sinon début de l'e-mail.
 String prenomDe(SessionLepus session) {
   final p = session.utilisateur?.userMetadata?['prenom'];
@@ -45,7 +51,8 @@ String prenomDe(SessionLepus session) {
 }
 
 /// Cadre commun des écrans de la ferme, selon le format :
-/// téléphone (barre du bas), tablette (barre latérale), laptop et desktop (bandeau + onglets).
+/// téléphone (barre du bas) ; tablette, laptop et desktop (maquettes v2) : barre latérale sombre
+/// et contenu dans un panneau clair aux coins arrondis.
 class CadreLepus extends ConsumerStatefulWidget {
   const CadreLepus({super.key, required this.route, required this.child, this.chemin});
 
@@ -99,6 +106,8 @@ class _CadreLepusState extends ConsumerState<CadreLepus> {
     final sousPage = widget.chemin != null && widget.chemin != widget.route;
     final principale = entreesBarre.any((e) => e.route == widget.route);
     final email = session.utilisateur?.email ?? '';
+    final nomComplet = nomCompletDe(session);
+    final large = format == FormatEcran.laptop || format == FormatEcran.desktop;
 
     // Retour : sous-page → sa rubrique ; rubrique du Menu (téléphone) → Menu.
     final String? retour = sousPage ? widget.route : (format == FormatEcran.telephone && !principale ? '/menu' : null);
@@ -109,9 +118,10 @@ class _CadreLepusState extends ConsumerState<CadreLepus> {
       nbAlertes: nbAlertes,
       actualisation: _actualisation,
       onActualiser: () => _actualiser(ferme.id),
+      nom: nomComplet,
       onCompte: (choix) => _compte(choix, session),
-      // Laptop, desktop : alertes et profil sont dans le bandeau du haut
-      avecCompte: format == FormatEcran.telephone || format == FormatEcran.tablette,
+      // Laptop, desktop : alertes et actualisation dans la barre du haut, profil en bas de la barre latérale
+      avecCompte: !large,
     );
 
     final entete = _EnTete(
@@ -120,7 +130,7 @@ class _CadreLepusState extends ConsumerState<CadreLepus> {
       prenom: prenomDe(session),
       format: format,
       retour: retour,
-      actions: actions,
+      actions: large ? const SizedBox.shrink() : actions,
     );
 
     Widget contenu = NestedScrollView(
@@ -166,37 +176,81 @@ class _CadreLepusState extends ConsumerState<CadreLepus> {
         );
       case FormatEcran.tablette:
         return Scaffold(
-          body: Row(children: [
-            SizedBox(
-              width: 214,
-              child: MenuLepus(
-                rubriques: rubriquesPour(ferme.role),
-                routeActive: widget.route,
-                ferme: ferme.nom,
-                role: ferme.libelleRole,
-                nbAlertes: nbAlertes,
-                fixe: true,
-                onChoix: (r) => context.go(r.route),
+          body: DecoratedBox(
+            decoration: fondCadre(context),
+            child: Row(children: [
+              SizedBox(
+                width: 214,
+                child: MenuLepus(
+                  rubriques: rubriquesPour(ferme.role),
+                  routeActive: widget.route,
+                  ferme: ferme.nom,
+                  role: ferme.libelleRole,
+                  nbAlertes: nbAlertes,
+                  fixe: true,
+                  onChoix: (r) => context.go(r.route),
+                ),
               ),
-            ),
-            Expanded(child: zone),
-          ]),
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(0, MediaQuery.paddingOf(context).top + 14, 14, 14),
+                  child: _Panneau(rayon: 24, child: MediaQuery.removePadding(context: context, removeTop: true, child: zone)),
+                ),
+              ),
+            ]),
+          ),
         );
       case FormatEcran.laptop:
       case FormatEcran.desktop:
         return Scaffold(
-          body: Column(children: [
-            _Bandeau(
-              format: format,
-              ferme: ferme,
-              email: email,
-              nbAlertes: nbAlertes,
-              route: widget.route,
-              onCompte: (choix) => _compte(choix, session),
+          body: DecoratedBox(
+            decoration: fondCadre(context),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(20, MediaQuery.paddingOf(context).top + 20, 20, 20),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                SizedBox(
+                  width: 236,
+                  child: MediaQuery.removePadding(
+                    context: context,
+                    removeTop: true,
+                    child: MenuLepus(
+                      rubriques: rubriquesPour(ferme.role),
+                      routeActive: widget.route,
+                      ferme: ferme.nom,
+                      role: ferme.libelleRole,
+                      nbAlertes: nbAlertes,
+                      fixe: true,
+                      large: true,
+                      nomUtilisateur: nomComplet.isEmpty ? email : nomComplet,
+                      initiales: AvatarInitiales.initiales(nomComplet.isEmpty ? email : nomComplet),
+                      compte: (enfant) => _MenuCompte(email: email, onCompte: (choix) => _compte(choix, session), child: enfant),
+                      onChoix: (r) => context.go(r.route),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 20),
+                Expanded(
+                  child: _Panneau(
+                    rayon: 28,
+                    child: MediaQuery.removePadding(
+                      context: context,
+                      removeTop: true,
+                      child: Column(children: [
+                        _BarreHaut(
+                          ferme: ferme,
+                          nbAlertes: nbAlertes,
+                          route: widget.route,
+                          actualisation: _actualisation,
+                          onActualiser: () => _actualiser(ferme.id),
+                        ),
+                        Expanded(child: zone),
+                      ]),
+                    ),
+                  ),
+                ),
+              ]),
             ),
-            _Onglets(format: format, role: ferme.role, route: widget.route, nbAlertes: nbAlertes),
-            Expanded(child: zone),
-          ]),
+          ),
         );
     }
   }
@@ -218,10 +272,14 @@ class _CadreLepusState extends ConsumerState<CadreLepus> {
 
 /// Menu du profil (initiales) : apparence, changer de ferme, se déconnecter.
 class _MenuCompte extends StatelessWidget {
-  const _MenuCompte({required this.email, required this.onCompte});
+  const _MenuCompte({required this.email, required this.onCompte, this.nom = '', this.child});
 
   final String email;
+  final String nom;
   final ValueChanged<String> onCompte;
+
+  /// Ce qui ouvre le menu ; les initiales par défaut.
+  final Widget? child;
 
   @override
   Widget build(BuildContext context) => PopupMenuButton<String>(
@@ -235,7 +293,7 @@ class _MenuCompte extends StatelessWidget {
           const PopupMenuItem(value: 'fermes', child: Text('Changer de ferme')),
           const PopupMenuItem(value: 'sortir', child: Text('Se déconnecter')),
         ],
-        child: AvatarInitiales(texte: email),
+        child: child ?? AvatarInitiales(texte: nom.isEmpty ? email : nom),
       );
 }
 
@@ -249,10 +307,12 @@ class _Actions extends StatelessWidget {
     required this.onActualiser,
     required this.onCompte,
     required this.avecCompte,
+    this.nom = '',
   });
 
   final String route;
   final String email;
+  final String nom;
   final int nbAlertes;
   final bool actualisation;
   final VoidCallback onActualiser;
@@ -273,7 +333,7 @@ class _Actions extends StatelessWidget {
         BoutonRond(icone: Icons.refresh, tooltip: tr('Actualiser'), enCours: actualisation, onPressed: onActualiser),
         if (avecCompte) ...[
           const SizedBox(width: 10),
-          _MenuCompte(email: email, onCompte: onCompte),
+          _MenuCompte(email: email, nom: nom, onCompte: onCompte),
         ],
       ]);
 }
@@ -311,14 +371,14 @@ class _EnTete extends StatelessWidget {
           TextSpan(text: prenom.isEmpty ? 'Bonjour' : 'Bonjour, '),
           if (prenom.isNotEmpty) TextSpan(text: prenom, style: TextStyle(color: t.accent)),
         ]),
-        style: TextStyle(fontSize: telephone ? 28 : 32, fontWeight: FontWeight.w600, letterSpacing: -0.6, height: 1.1),
+        style: TextStyle(fontSize: _tailleTitre(format), fontWeight: FontWeight.w600, letterSpacing: -0.6, height: 1.1),
       );
     } else {
       // Titre en deux tons, comme les maquettes : « Repro » + « ducteurs » en vert (or en sombre)
       final (debut, fin) = decouperTitre(traduire(route == '/menu' ? 'Menu' : rubrique?.libelle ?? 'LEPUS'));
       titre = Text.rich(
         TextSpan(children: [TextSpan(text: debut), TextSpan(text: fin, style: TextStyle(color: t.accent))]),
-        style: TextStyle(fontSize: telephone ? 28 : 32, fontWeight: FontWeight.w600, letterSpacing: -0.6, height: 1.1),
+        style: TextStyle(fontSize: _tailleTitre(format), fontWeight: FontWeight.w600, letterSpacing: -0.6, height: 1.1),
       );
     }
     final sousTitre = accueil
@@ -330,7 +390,10 @@ class _EnTete extends StatelessWidget {
     final blocTitre = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       titre,
       const SizedBox(height: 4),
-      Text(sousTitre, maxLines: 2, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodyMedium?.copyWith(color: t.texteDiscret)),
+      Text(sousTitre,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodyMedium?.copyWith(color: t.texteDoux, fontSize: telephone ? 13 : (format == FormatEcran.tablette ? 14 : 15))),
     ]);
     final boutonRetour = retour == null
         ? null
@@ -350,10 +413,11 @@ class _EnTete extends StatelessWidget {
         ]),
       );
     }
-    // Tablette, laptop, desktop : titre à gauche, actions à droite
-    final horizontal = format == FormatEcran.tablette ? 34.0 : 32.0;
+    // Tablette, laptop, desktop : titre à gauche, actions à droite (dans le panneau clair)
+    final tablette = format == FormatEcran.tablette;
+    final horizontal = tablette ? 30.0 : 32.0;
     return Padding(
-      padding: EdgeInsets.fromLTRB(horizontal, (format == FormatEcran.tablette ? MediaQuery.paddingOf(context).top : 0) + 26, horizontal, 18),
+      padding: EdgeInsets.fromLTRB(horizontal, tablette ? 24 : 6, horizontal, 18),
       child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
         if (boutonRetour != null) ...[boutonRetour, const SizedBox(width: 14)],
         Expanded(child: blocTitre),
@@ -364,110 +428,66 @@ class _EnTete extends StatelessWidget {
   }
 }
 
-/// Bandeau du haut (laptop, desktop) : logo, ferme et rôle, alertes, profil.
-class _Bandeau extends StatelessWidget {
-  const _Bandeau({
-    required this.format,
+double _tailleTitre(FormatEcran f) => switch (f) {
+      FormatEcran.telephone => 28,
+      FormatEcran.tablette => 32,
+      _ => 36,
+    };
+
+/// Panneau clair aux coins arrondis qui porte le contenu (tablette, laptop, desktop).
+class _Panneau extends StatelessWidget {
+  const _Panneau({required this.rayon, required this.child});
+
+  final double rayon;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.circular(rayon),
+        child: ColoredBox(color: context.tons.fond, child: child),
+      );
+}
+
+/// Barre du haut du panneau (laptop, desktop) : ferme et rôle, actualiser, alertes.
+class _BarreHaut extends StatelessWidget {
+  const _BarreHaut({
     required this.ferme,
-    required this.email,
     required this.nbAlertes,
     required this.route,
-    required this.onCompte,
+    required this.actualisation,
+    required this.onActualiser,
   });
 
-  final FormatEcran format;
   final MaFerme ferme;
-  final String email;
   final int nbAlertes;
   final String route;
-  final ValueChanged<String> onCompte;
+  final bool actualisation;
+  final VoidCallback onActualiser;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tons;
-    final sombre = context.estSombre;
-    final laptop = format == FormatEcran.laptop;
-    final marge = laptop ? 40.0 : 56.0;
-    return Container(
-      color: t.bandeau,
-      padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
-      child: SizedBox(
-        height: 76,
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          // Laptop : bloc vert du logo (maquettes « Laptop ») ; desktop : logo sur le bandeau
-          Container(
-            constraints: const BoxConstraints(minWidth: 200),
-            width: laptop ? MediaQuery.sizeOf(context).width * 0.26 : null,
-            color: laptop && !sombre ? vertLepus2 : null,
-            padding: EdgeInsets.symmetric(horizontal: marge),
-            alignment: Alignment.centerLeft,
-            child: InkWell(
-              onTap: () => context.go('/accueil'),
-              child: LogoLepus(taille: 32, surVert: laptop && !sombre),
-            ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(32, 18, 32, 0),
+      child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+        Flexible(
+          child: Text('${ferme.nom} · ${ferme.libelleRole}',
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: t.texteDoux)),
+        ),
+        const SizedBox(width: 14),
+        BoutonRond(icone: Icons.refresh, tooltip: tr('Actualiser'), enCours: actualisation, onPressed: onActualiser),
+        if (route != '/alertes') ...[
+          const SizedBox(width: 10),
+          BoutonRond(
+            icone: Icons.notifications_none,
+            tooltip: tr(nbAlertes > 0 ? 'Alertes, $nbAlertes en cours' : 'Alertes'),
+            badge: nbAlertes,
+            onPressed: () => context.go('/alertes'),
           ),
-          Expanded(
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: marge),
-              child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                LogoFerme(nom: ferme.nom, chemin: ferme.logo, taille: 30),
-                const SizedBox(width: 10),
-                Flexible(
-                  child: Text('${ferme.nom} · ${ferme.libelleRole}',
-                      overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: t.texteDoux)),
-                ),
-                const SizedBox(width: 14),
-                if (route != '/alertes') ...[
-                  BoutonRond(
-                    icone: Icons.notifications_none,
-                    tooltip: tr(nbAlertes > 0 ? 'Alertes, $nbAlertes en cours' : 'Alertes'),
-                    badge: nbAlertes,
-                    onPressed: () => context.go('/alertes'),
-                  ),
-                  const SizedBox(width: 14),
-                ],
-                _MenuCompte(email: email, onCompte: onCompte),
-              ]),
-            ),
-          ),
-        ]),
-      ),
+        ],
+      ]),
     );
   }
-}
-
-/// Onglets des modules (laptop, desktop), sous le bandeau.
-class _Onglets extends StatelessWidget {
-  const _Onglets({required this.format, required this.role, required this.route, required this.nbAlertes});
-
-  final FormatEcran format;
-  final String role;
-  final String route;
-  final int nbAlertes;
-
-  @override
-  Widget build(BuildContext context) => Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: largeurContenu(format)),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(32, 18, 32, 0),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final r in rubriquesPour(role))
-                  PiluleModule(
-                    libelle: r.court,
-                    icone: r.icone,
-                    actif: r.route == route,
-                    badge: r.route == '/alertes' ? nbAlertes : 0,
-                    onTap: () => context.go(r.route),
-                  ),
-              ]),
-            ),
-          ),
-        ),
-      );
 }
 
 /// Découpe un titre pour le colorer en deux tons : dernier mot pour un titre de plusieurs mots,

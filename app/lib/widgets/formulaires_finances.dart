@@ -13,6 +13,7 @@ import 'etats.dart';
 import 'formulaires_reproduction.dart';
 import 'defilant.dart';
 import '../i18n/i18n.dart';
+import '../data/abattage.dart';
 
 Future<bool> _ouvrir(BuildContext context, Widget formulaire) async =>
     (await showDialog<bool>(context: context, builder: (_) => formulaire)) ?? false;
@@ -201,6 +202,7 @@ class _FormulaireVenteState extends ConsumerState<FormulaireVente> with _Saisie 
         if (motif == null) return null;
         res = await envoyer(motif);
       }
+      rafraichirCongelateur(ref, ferme.id); // carcasses sorties du congélateur
       final reste = (res['reste_du'] as num?)?.toDouble() ?? 0;
       return 'Vente ${res['code']} enregistrée : ${montantTexte(res['montant'] as num)}'
           '${reste > 0 ? ', reste à encaisser ${montantTexte(reste)}' : ', payée'}.';
@@ -215,6 +217,13 @@ class _FormulaireVenteState extends ConsumerState<FormulaireVente> with _Saisie 
     final portees = _donnees(ref.watch(porteesProvider(ferme.id))).where((p) => p.statut == 'allaitement' && p.effectif > 0).toList();
     final animaux = _donnees(ref.watch(animauxProvider(ferme.id)));
     final modes = _liste(ref, 'mode_paiement');
+    // Viande : carcasses vendables à la date de la vente, les plus proches de leur date limite d'abord
+    final carcasses = carcassesVendables(_donnees(ref.watch(carcassesStockProvider(ferme.id))), _date);
+    for (final l in _lignes.where((l) => l.estViande)) {
+      l.disponible = carcasses.length;
+      final q = l.quantite;
+      l.poidsKg = q == null ? null : poidsPremieresCarcasses(carcasses, q.round());
+    }
     final total = _total;
     return FormulaireCadre(
       titre: 'Nouvelle vente',
@@ -240,6 +249,7 @@ class _FormulaireVenteState extends ConsumerState<FormulaireVente> with _Saisie 
             lots: lots,
             portees: portees,
             animaux: animaux,
+            carcasses: carcasses,
             onChange: () => setState(() {}),
             onSupprimer: _lignes.length > 1 ? () => setState(() => _lignes.removeAt(i)) : null,
           ),
@@ -294,6 +304,7 @@ class _LigneVenteWidget extends StatelessWidget {
     required this.lots,
     required this.portees,
     required this.animaux,
+    required this.carcasses,
     required this.onChange,
     this.onSupprimer,
   });
@@ -302,6 +313,7 @@ class _LigneVenteWidget extends StatelessWidget {
   final List<LotVue> lots;
   final List<PorteeVue> portees;
   final List<Animal> animaux;
+  final List<CarcasseStock> carcasses;
   final VoidCallback onChange;
   final VoidCallback? onSupprimer;
 
@@ -328,11 +340,16 @@ class _LigneVenteWidget extends StatelessWidget {
                 initialValue: l.type,
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Produit vendu'),
-                items: [for (final e in libellesTypesVente.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
+                items: [
+                  // « Carcasses » (lot abattu à la vente) : remplacé par la viande du congélateur
+                  for (final e in libellesTypesVente.entries)
+                    if (e.key != 'carcasse' || l.type == 'carcasse') DropdownMenuItem(value: e.key, child: Text(e.value)),
+                ],
                 onChanged: (v) {
                   l.type = v ?? 'lapin_vif';
                   if (l.type == 'reproducteur' && l.sourceType == 'portee') l.sourceType = 'animal';
-                  if (!l.avecLapins) l.parKg = false;
+                  if (l.estViande) l.parKg = true;
+                  if (!l.avecLapins && !l.estViande) l.parKg = false;
                   onChange();
                 },
               ),
@@ -369,21 +386,39 @@ class _LigneVenteWidget extends StatelessWidget {
               },
             ),
           ],
+          if (l.estViande) ...[
+            const SizedBox(height: 10),
+            Text(
+              carcasses.isEmpty
+                  ? 'Congélateur vide : enregistrez d\'abord un abattage.'
+                  : 'Au congélateur : ${carcasses.length} carcasse(s) · ${poidsTexte(carcasses.fold<double>(0, (s, c) => s + c.poidsKg))}',
+              style: TextStyle(color: Theme.of(context).colorScheme.outline),
+            ),
+          ],
           const SizedBox(height: 12),
           Row(children: [
             Expanded(
               child: TextFormField(
-                key: ValueKey('q-${l.sourceType}'),
+                key: ValueKey('q-${l.sourceType}-${l.estViande}'),
                 initialValue: l.quantite == null ? '' : _sansZero(l.quantite!),
-                keyboardType: l.avecLapins ? TextInputType.number : _clavierDecimal,
-                inputFormatters: l.avecLapins ? [FilteringTextInputFormatter.digitsOnly] : _decimal,
-                decoration: InputDecoration(labelText: l.avecLapins ? 'Nombre' : 'Quantité'),
+                keyboardType: l.avecLapins || l.estViande ? TextInputType.number : _clavierDecimal,
+                inputFormatters: l.avecLapins || l.estViande ? [FilteringTextInputFormatter.digitsOnly] : _decimal,
+                decoration: InputDecoration(labelText: l.estViande ? 'Nombre de carcasses' : l.avecLapins ? 'Nombre' : 'Quantité'),
                 onChanged: (v) {
                   l.quantite = _nombre(v);
                   onChange();
                 },
               ),
             ),
+            if (l.estViande) ...[
+              const SizedBox(width: 12),
+              Expanded(
+                child: InputDecorator(
+                  decoration: const InputDecoration(labelText: 'Poids', helperText: 'Carcasses les plus anciennes'),
+                  child: Text(l.poidsKg == null ? '—' : poidsTexte(l.poidsKg!)),
+                ),
+              ),
+            ],
             if (l.avecLapins) ...[
               const SizedBox(width: 12),
               Expanded(
@@ -414,11 +449,14 @@ class _LigneVenteWidget extends StatelessWidget {
                 },
               ),
             ),
-            if (l.avecLapins) ...[
+            if (l.avecLapins || l.estViande) ...[
               const SizedBox(width: 12),
               Defilant(child: SegmentedButton<bool>(
                 showSelectedIcon: false,
-                segments: const [ButtonSegment(value: false, label: Text('/ tête')), ButtonSegment(value: true, label: Text('/ kg'))],
+                segments: [
+                  ButtonSegment(value: false, label: Text(l.estViande ? '/ carcasse' : '/ tête')),
+                  const ButtonSegment(value: true, label: Text('/ kg')),
+                ],
                 selected: {l.parKg},
                 onSelectionChanged: (s) {
                   l.parKg = s.first;

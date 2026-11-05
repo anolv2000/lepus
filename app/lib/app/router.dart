@@ -18,6 +18,7 @@ import '../pages/personnel_paie_pages.dart';
 import '../pages/rapports_page.dart';
 import '../pages/portees_lots_pages.dart';
 import '../pages/reproducteurs_page.dart';
+import '../pages/suivi_portee_page.dart';
 import '../pages/reproduction_page.dart';
 import '../pages/sante_stock_pages.dart';
 import 'menu.dart';
@@ -86,6 +87,11 @@ final routeurProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: ':id',
                     builder: (context, etat) => FicheAnimalPage(animalId: etat.pathParameters['id']!),
+                  ),
+                if (r.route == '/portees')
+                  GoRoute(
+                    path: ':id',
+                    builder: (context, etat) => SuiviPorteePage(porteeId: etat.pathParameters['id']!),
                   ),
                 if (r.route == '/sante')
                   GoRoute(

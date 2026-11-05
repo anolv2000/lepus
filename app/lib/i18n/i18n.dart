@@ -160,9 +160,11 @@ String? _modele(String s, int profondeur) {
   return null;
 }
 
+/// Valeur courte : nombre, date, code (pas une phrase qui contiendrait un chiffre).
 bool _estValeur(String p) {
   final t = p.trim();
-  return t.length <= 2 || RegExp(r'\d').hasMatch(t) || _exact(t) != null;
+  if (t.length <= 2 || _exact(t) != null) return true;
+  return RegExp(r'\d').hasMatch(t) && t.length <= 24 && !t.contains(' · ') && !t.contains('\n');
 }
 
 String _remplir(String modele, List<String> valeurs) {

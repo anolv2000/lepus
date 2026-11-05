@@ -354,12 +354,12 @@ class _Encart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tons;
-    final couleur = context.estSombre ? t.accent : const Color(0xFF1F4A38);
+    final couleur = context.estSombre ? t.accent : const Color(0xFF1F6B45);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
-        color: context.estSombre ? t.accentFond : const Color(0x1A2B5E48),
+        color: context.estSombre ? t.accentFond : const Color(0x1A2F7D5B),
       ),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(padding: const EdgeInsets.only(top: 1), child: Icon(icone, size: 22, color: couleur)),
@@ -415,7 +415,7 @@ class _BoutonVerre extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tons;
     final sombre = context.estSombre;
-    final texte = sombre ? t.accent : const Color(0xFF1F4A38);
+    final texte = sombre ? t.accent : const Color(0xFF1F6B45);
     return Semantics(
       button: true,
       child: Material(
@@ -427,13 +427,13 @@ class _BoutonVerre extends StatelessWidget {
             height: 56,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
-              color: sombre ? t.accentFond : const Color(0x332B5E48),
+              color: sombre ? t.accentFond : const Color(0x332F7D5B),
               border: Border.all(color: sombre ? t.accent : const Color(0xF2FFFFFF)),
               boxShadow: sombre
                   ? null
                   : const [
-                      BoxShadow(color: Color(0x592B5E48), blurRadius: 12),
-                      BoxShadow(color: Color(0x332B5E48), blurRadius: 28),
+                      BoxShadow(color: Color(0x592F7D5B), blurRadius: 12),
+                      BoxShadow(color: Color(0x332F7D5B), blurRadius: 28),
                     ],
             ),
             child: Center(

@@ -89,6 +89,7 @@ const groupesParametres = <String, List<String>>{
   'Reproduction': ['delai_palpation', 'duree_gestation', 'fenetre_mise_bas_min', 'fenetre_mise_bas_max',
                    'age_min_saillie_femelle', 'age_min_saillie_male'],
   'Portées et croissance': ['age_sevrage', 'intervalle_pesee_portee', 'fraicheur_pesee_croissance', 'tolerance_ecart_poids'],
+  'Abattage et congélateur': ['poids_abattage', 'conservation_carcasses'],
   'Alertes de mortalité': ['seuil_mortalite_naissance', 'seuil_mortalite_lot', 'seuil_mortalite_reproducteurs',
                            'seuil_deces_jour_groupe'],
   'Rappels': ['delai_relance_tache', 'delai_alerte_rappel_soin', 'delai_alerte_peremption'],
@@ -155,6 +156,7 @@ String valeurTexte(double valeur, String unite) => switch (unite) {
       'ratio' => '${nombreTexte(valeur * 100)} %',
       'jours' => '${nombreTexte(valeur)} jour${valeur >= 2 ? 's' : ''}',
       'lapins' => '${nombreTexte(valeur)} lapin${valeur >= 2 ? 's' : ''}',
+      'kg' => '${nombreTexte(valeur)} kg',
       _ => nombreTexte(valeur),
     };
 

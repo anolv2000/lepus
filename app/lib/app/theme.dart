@@ -8,7 +8,18 @@ const vertLepus = Color(0xFF21693F);
 const orLepus = Color(0xFFE9CF98);
 
 /// Vert Lepus v2 (thème clair) et terre cuite (portées, sevrages).
-const vertLepus2 = Color(0xFF2B5E48);
+const vertLepus2 = Color(0xFF2F7D5B);
+
+/// Maquettes v2 : vert nuit (boutons principaux, barres, cadre), vert vif (halo, élément actif),
+/// sapin (cartes vedettes) et orange (pastilles, alertes).
+const nuitLepus = Color(0xFF10241F);
+const nuitLepus2 = Color(0xFF1D4038);
+const sapinLepus = Color(0xFF24524A);
+const vertVif = Color(0xFF7BE08A);
+const orangeLepus = Color(0xFFEE7A3B);
+
+/// Dégradé du cadre (barre latérale, barre du bas) en clair.
+const degradeNuit = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [nuitLepus2, nuitLepus], stops: [0, 0.7]);
 const terreCuite = Color(0xFFB87444);
 
 /// Couleurs d'état, lisibles sur fond sombre comme sur fond clair
@@ -97,33 +108,34 @@ class TonsLepus extends ThemeExtension<TonsLepus> {
     heros: Color(0xFF3A3326),
   );
 
-  // Lepus v2 (maquettes « v2 », « Tablette », « Laptop », « Desktop ») : crème et vert.
+  // Lepus v2 (maquettes « v2 », « Tablette », « Laptop », « Desktop ») : gris-vert, vert et vert nuit.
+  // Élément choisi : vert nuit, texte blanc, halo vert vif.
   static const clair = TonsLepus(
-    fond: Color(0xFFF5EFE6),
+    fond: Color(0xFFF4F7F5),
     verre: Color(0xFFFFFFFF),
-    bordure: Color(0x141D2A24),
-    texteDoux: Color(0xFF4E5A54),
-    texteDiscret: Color(0xFF5B6660),
+    bordure: Color(0x1A1D2A24),
+    texteDoux: Color(0xFF56625D),
+    texteDiscret: Color(0xFF5E6964),
     accent: vertLepus2,
-    accentFond: Color(0x332B5E48),
-    accentBordure: Color(0xF2FFFFFF),
-    surAccent: Color(0xFF1F4A38),
-    barre: Color(0xFFFFFFFF),
-    voileHaut: Color(0x00F5EFE6),
-    pale: Color(0xFFE3EEE7),
-    bandeau: Color(0xFFEDE6DA),
-    ombre: Color(0x121E2D26),
+    accentFond: nuitLepus,
+    accentBordure: Color(0x597BE08A),
+    surAccent: Color(0xFFFFFFFF),
+    barre: nuitLepus,
+    voileHaut: Color(0x00F4F7F5),
+    pale: Color(0xFFE3F4E6),
+    bandeau: Color(0xFFE8EEEA),
+    ombre: Color(0x1210241F),
     logoS: Color(0xFFC9A15E),
-    heros: vertLepus2,
+    heros: nuitLepus,
   );
 
   @override
-  TonsLepus copyWith({Color? fond, Color? verre, Color? bordure, Color? accent}) => TonsLepus(
+  TonsLepus copyWith({Color? fond, Color? verre, Color? bordure, Color? accent, Color? texteDoux, Color? texteDiscret}) => TonsLepus(
         fond: fond ?? this.fond,
         verre: verre ?? this.verre,
         bordure: bordure ?? this.bordure,
-        texteDoux: texteDoux,
-        texteDiscret: texteDiscret,
+        texteDoux: texteDoux ?? this.texteDoux,
+        texteDiscret: texteDiscret ?? this.texteDiscret,
         accent: accent ?? this.accent,
         accentFond: accentFond,
         accentBordure: accentBordure,
@@ -204,8 +216,8 @@ const _schemaClair = ColorScheme(
   brightness: Brightness.light,
   primary: vertLepus2,
   onPrimary: Colors.white,
-  primaryContainer: Color(0xFFE3EEE7),
-  onPrimaryContainer: Color(0xFF1F4A38),
+  primaryContainer: Color(0xFFE3F4E6),
+  onPrimaryContainer: Color(0xFF1F6B45),
   secondary: terreCuite,
   onSecondary: Colors.white,
   secondaryContainer: Color(0xFFF1E1D3),
@@ -216,24 +228,24 @@ const _schemaClair = ColorScheme(
   onError: Colors.white,
   errorContainer: Color(0xFFF6DDD7),
   onErrorContainer: Color(0xFF5A1A10),
-  surface: Color(0xFFF5EFE6),
-  onSurface: Color(0xFF1D2A24),
-  onSurfaceVariant: Color(0xFF5B6660),
+  surface: Color(0xFFF4F7F5),
+  onSurface: Color(0xFF14201C),
+  onSurfaceVariant: Color(0xFF56625D),
   surfaceContainerLowest: Colors.white,
-  surfaceContainerLow: Color(0xFFFBF8F3),
-  surfaceContainer: Color(0xFFF2ECE2),
+  surfaceContainerLow: Color(0xFFF9FBFA),
+  surfaceContainer: Color(0xFFEEF2EF),
   surfaceContainerHigh: Color(0xFFFFFFFF),
-  surfaceContainerHighest: Color(0xFFEDE6DA),
-  outline: Color(0xFF8A948F),
-  outlineVariant: Color(0xFFD9D2C6),
-  inverseSurface: Color(0xFF1D2A24),
-  onInverseSurface: Color(0xFFF5EFE6),
+  surfaceContainerHighest: Color(0xFFE8EEEA),
+  outline: Color(0xFF86918C),
+  outlineVariant: Color(0xFFD5DDD8),
+  inverseSurface: nuitLepus,
+  onInverseSurface: Color(0xFFF4F7F5),
   inversePrimary: Color(0xFF9FD3B0),
   shadow: Color(0xFF1E2D26),
   scrim: Colors.black,
 );
 
-/// Thème LEPUS. [sombre] : noir et or (par défaut) ; sinon Lepus v2, crème et vert.
+/// Thème LEPUS. [sombre] : noir et or ; sinon Lepus v2, gris-vert et vert nuit (le défaut de l'appli, voir apparence.dart).
 ThemeData themeLepus({bool sombre = true}) {
   final s = sombre ? _schemaSombre : _schemaClair;
   final t = sombre ? TonsLepus.sombre : TonsLepus.clair;
@@ -244,17 +256,17 @@ ThemeData themeLepus({bool sombre = true}) {
   // Boutons : pilules en sombre, coins de 12 px en clair (v2)
   final OutlinedBorder formeBouton = sombre ? pilule : RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
 
-  // Bouton principal : or translucide et lumineux (sombre), or plein (clair).
-  // Clair (v2) : vert translucide lumineux, bord blanc
+  // Bouton principal : or translucide et lumineux (sombre).
+  // Clair (v2) : vert nuit, texte blanc, bord et halo vert vif
   final principal = FilledButton.styleFrom(
     minimumSize: const Size(64, 50),
     shape: formeBouton,
-    backgroundColor: sombre ? const Color(0x61E9CF98) : const Color(0x332B5E48),
+    backgroundColor: sombre ? const Color(0x61E9CF98) : nuitLepus,
     foregroundColor: t.surAccent,
     disabledBackgroundColor: s.onSurface.withValues(alpha: 0.08),
-    side: BorderSide(color: sombre ? const Color(0xD9F3DCA8) : const Color(0xF2FFFFFF)),
-    shadowColor: sombre ? null : const Color(0x8C2B5E48),
-    elevation: sombre ? 0 : 3,
+    side: BorderSide(color: sombre ? const Color(0xD9F3DCA8) : const Color(0x597BE08A)),
+    shadowColor: sombre ? null : const Color(0x997BE08A),
+    elevation: sombre ? 0 : 4,
     textStyle: const TextStyle(fontFamily: policeLepus, fontSize: 15, fontWeight: FontWeight.w600),
   );
 
@@ -317,27 +329,27 @@ ThemeData themeLepus({bool sombre = true}) {
         minimumSize: const Size(64, 48),
         shape: formeBouton,
         foregroundColor: sombre ? s.onSurface : vertLepus2,
-        backgroundColor: sombre ? t.verre : const Color(0x99FFFFFF),
-        side: BorderSide(color: sombre ? const Color(0x38FFFFFF) : const Color(0x402B5E48)),
+        backgroundColor: sombre ? t.verre : Colors.white,
+        side: BorderSide(color: sombre ? const Color(0x38FFFFFF) : const Color(0x402F7D5B)),
       ),
     ),
     textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: t.accent, shape: pilule)),
     iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(minimumSize: const Size(44, 44))),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
-      backgroundColor: sombre ? const Color(0xFF6B5F48) : const Color(0xFFE3EEE7),
+      backgroundColor: sombre ? const Color(0xFF6B5F48) : nuitLepus,
       foregroundColor: t.surAccent,
       elevation: 2,
       shape: formeBouton,
       extendedTextStyle: const TextStyle(fontFamily: policeLepus, fontWeight: FontWeight.w600),
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
-      // Clair (v2) : onglets blancs, onglet choisi teinté de vert
+      // Clair (v2) : onglets blancs, onglet choisi vert nuit
       style: SegmentedButton.styleFrom(
         backgroundColor: t.verre,
-        foregroundColor: sombre ? t.texteDoux : const Color(0xFF5B6660),
-        selectedBackgroundColor: sombre ? t.accentFond : const Color(0x212B5E48),
-        selectedForegroundColor: sombre ? t.surAccent : vertLepus2,
-        side: BorderSide(color: sombre ? t.bordure : const Color(0x332B5E48)),
+        foregroundColor: t.texteDoux,
+        selectedBackgroundColor: t.accentFond,
+        selectedForegroundColor: t.surAccent,
+        side: BorderSide(color: sombre ? t.bordure : const Color(0x1A1D2A24)),
         shape: formeBouton,
         minimumSize: const Size(0, 44),
         textStyle: const TextStyle(fontFamily: policeLepus, fontWeight: FontWeight.w500),
@@ -349,7 +361,8 @@ ThemeData themeLepus({bool sombre = true}) {
       side: BorderSide(color: t.bordure),
       shape: pilule,
       labelStyle: TextStyle(fontFamily: policeLepus, color: s.onSurface),
-      checkmarkColor: t.accent,
+      secondaryLabelStyle: TextStyle(fontFamily: policeLepus, color: sombre ? s.onSurface : t.surAccent, fontWeight: FontWeight.w600),
+      checkmarkColor: sombre ? t.accent : vertVif,
     ),
     tabBarTheme: TabBarThemeData(
       labelColor: t.accent,
@@ -392,6 +405,6 @@ ThemeData themeLepus({bool sombre = true}) {
     ),
     badgeTheme: sombre
         ? const BadgeThemeData(backgroundColor: orLepus, textColor: Color(0xFF1A1712))
-        : const BadgeThemeData(backgroundColor: Color(0xFFC2563A), textColor: Colors.white),
+        : const BadgeThemeData(backgroundColor: orangeLepus, textColor: Colors.white),
   );
 }

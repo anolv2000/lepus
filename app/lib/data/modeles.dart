@@ -124,4 +124,6 @@ const libellesAlertes = {
   'gestation_hors_fenetre': 'Gestation hors fenêtre',
   'action_corrective_retard': 'Action corrective en retard',
   'sevrage_retard': 'Sevrage en retard',
+  'pret_abattage': 'Prêt pour l\'abattage',
+  'peremption_carcasses': 'Carcasses à vendre',
 };

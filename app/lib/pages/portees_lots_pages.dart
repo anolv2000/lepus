@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart' hide Text, InputDecoration;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../app/session.dart';
 import '../app/theme.dart';
+import '../data/abattage.dart';
 import '../data/elevage.dart';
 import '../data/reproduction.dart';
+import '../widgets/abattage.dart';
 import '../widgets/etats.dart';
 import '../widgets/formulaires_elevage.dart';
 import '../widgets/defilant.dart';
@@ -102,6 +105,12 @@ class _PorteesPageState extends ConsumerState<PorteesPage> {
   }
 }
 
+/// Suivi des poids d'une portée (même forme que les autres choix du menu).
+Future<bool> _ouvrirSuivi(BuildContext context, PorteeVue p) async {
+  context.go('/portees/${p.id}');
+  return false;
+}
+
 class _CartePortee extends StatelessWidget {
   const _CartePortee({required this.portee, required this.mere, required this.age, required this.ageSevrage, this.pesee});
 
@@ -135,6 +144,7 @@ class _CartePortee extends StatelessWidget {
       sousTitre: ['mère ${mere?.code ?? '?'}', ...details].join(' · '),
       alerte: aSevrer ? (retard ? 'Sevrage en retard' : 'À sevrer') : null,
       couleurAlerte: retard ? couleurV2(context, TonV2.rouge) : couleurV2(context, TonV2.terre),
+      onTap: () => context.go('/portees/${p.id}'),
       trailing: !active
           ? null
           : Row(mainAxisSize: MainAxisSize.min, children: [
@@ -150,9 +160,11 @@ class _CartePortee extends StatelessWidget {
                   'adoption' => ouvrirAdoption(context, p),
                   'mortalite' => ouvrirMortalite(context,
                       sujetType: 'portee', sujetId: p.id, libelle: 'la portée ${p.code}', effectif: p.effectif),
+                  'suivi' => _ouvrirSuivi(context, p),
                   _ => ouvrirSelection(context, sourceType: 'portee', sourceId: p.id, libelle: p.code),
                 },
                 itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'suivi', child: ListTile(leading: Icon(Icons.show_chart), title: Text('Suivi des poids'))),
                   PopupMenuItem(value: 'controle', child: ListTile(leading: Icon(Icons.fact_check), title: Text('Contrôle et pesée'))),
                   PopupMenuItem(value: 'sevrage', child: ListTile(leading: IconeTache('sevrage'), title: Text('Sevrage vers un lot'))),
                   PopupMenuItem(value: 'adoption', child: ListTile(leading: Icon(Icons.swap_horiz), title: Text('Adoption par une autre mère'))),
@@ -186,6 +198,7 @@ class _LotsPageState extends ConsumerState<LotsPage> {
     final lots = ref.watch(lotsProvider(ferme.id));
     final pesees = ref.watch(peseesProvider(ferme.id)).maybeWhen(data: (l) => l, orElse: () => const <Pesee>[]);
     final seuil = ref.watch(parametresProvider(ferme.id)).maybeWhen(data: (p) => p['seuil_mortalite_lot'] ?? 0.15, orElse: () => 0.15);
+    final poidsAbattage = ref.watch(parametresProvider(ferme.id)).maybeWhen(data: (p) => p['poids_abattage'] ?? 2.5, orElse: () => 2.5);
 
     return lots.when(
       loading: () => const Center(child: CircularProgressIndicator()),
@@ -236,7 +249,14 @@ class _LotsPageState extends ConsumerState<LotsPage> {
                   message: _actifs ? 'Aucun lot actif. Les lots se créent au sevrage d\'une portée.' : 'Aucun lot clôturé.',
                 ),
               GrilleAdaptative(children: [
-                for (final l in liste) _CarteLot(lot: l, pesee: dernierePesee(pesees, lotId: l.id), seuil: seuil),
+                for (final l in liste)
+                  _CarteLot(
+                    lot: l,
+                    pesee: dernierePesee(pesees, lotId: l.id),
+                    seuil: seuil,
+                    poidsAbattage: poidsAbattage,
+                    role: ferme.role,
+                  ),
               ]),
             ],
           ),
@@ -247,10 +267,12 @@ class _LotsPageState extends ConsumerState<LotsPage> {
 }
 
 class _CarteLot extends StatelessWidget {
-  const _CarteLot({required this.lot, required this.seuil, this.pesee});
+  const _CarteLot({required this.lot, required this.seuil, required this.poidsAbattage, required this.role, this.pesee});
 
   final LotVue lot;
   final double seuil;
+  final double poidsAbattage;
+  final String role;
   final Pesee? pesee;
 
   @override
@@ -259,6 +281,8 @@ class _CarteLot extends StatelessWidget {
     final taux = l.tauxMortalite ?? 0;
     final alerte = taux > seuil;
     final age = DateTime.now().difference(l.dateConstitution).inDays;
+    final abattable = l.objectif == 'engraissement' && peutAbattre(role);
+    final pret = l.actif && l.objectif == 'engraissement' && lotPretAbattage(pesee?.poidsMoyenKg, poidsAbattage);
     return LigneV2(
       texteBulle: '${l.effectif}',
       couleur: couleurV2(context, l.actif ? TonV2.vert : TonV2.neutre),
@@ -267,24 +291,38 @@ class _CarteLot extends StatelessWidget {
       alerte: [
         if (l.morts > 0) '${l.morts} mort${l.morts > 1 ? 's' : ''} (${(taux * 100).toStringAsFixed(1).replaceAll('.', ',')} %)',
         if (pesee != null) '${poidsTexte(pesee!.poidsMoyenKg)} le ${dateFr(pesee!.date)}' else 'jamais pesé',
+        if (pret) 'prêt pour l\'abattage',
       ].join(' · '),
-      couleurAlerte: alerte ? couleurV2(context, TonV2.rouge) : (l.morts > 0 ? couleurV2(context, TonV2.terre) : context.tons.texteDiscret),
+      couleurAlerte: alerte
+          ? couleurV2(context, TonV2.rouge)
+          : pret
+              ? couleurV2(context, TonV2.vert)
+              : (l.morts > 0 ? couleurV2(context, TonV2.terre) : context.tons.texteDiscret),
       trailing: !l.actif
           ? PastilleStatut(texte: 'Clôturé', couleur: couleurV2(context, TonV2.neutre))
           : Row(mainAxisSize: MainAxisSize.min, children: [
-              BoutonAction(libelle: 'Peser', onPressed: () => ouvrirPeseeLot(context, l)),
+              if (pret && abattable)
+                BoutonAction(libelle: 'Abattre', onPressed: () => ouvrirAbattage(context, l))
+              else
+                BoutonAction(libelle: 'Peser', onPressed: () => ouvrirPeseeLot(context, l)),
               PopupMenuButton<String>(
                 tooltip: tr('Autres saisies'),
                 onSelected: (choix) => switch (choix) {
+                  'abattage' => ouvrirAbattage(context, l),
+                  'pesee' => ouvrirPeseeLot(context, l),
                   'mortalite' => ouvrirMortalite(context,
                       sujetType: 'lot', sujetId: l.id, libelle: 'le lot ${l.code}', effectif: l.effectif),
                   'transfert' => ouvrirTransfert(context, l),
                   _ => ouvrirSelection(context, sourceType: 'lot', sourceId: l.id, libelle: 'lot ${l.code}'),
                 },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'mortalite', child: ListTile(leading: Icon(Icons.heart_broken_outlined), title: Text('Mortalité'))),
-                  PopupMenuItem(value: 'transfert', child: ListTile(leading: Icon(Icons.swap_horiz), title: Text('Transfert vers un autre lot'))),
-                  PopupMenuItem(value: 'selection', child: ListTile(leading: Icon(Icons.star_outline), title: Text('Futur reproducteur'))),
+                itemBuilder: (_) => [
+                  if (abattable && !pret)
+                    const PopupMenuItem(value: 'abattage', child: ListTile(leading: Icon(Icons.ac_unit), title: Text('Abattage'))),
+                  if (pret && abattable)
+                    const PopupMenuItem(value: 'pesee', child: ListTile(leading: Icon(Icons.monitor_weight_outlined), title: Text('Pesée'))),
+                  const PopupMenuItem(value: 'mortalite', child: ListTile(leading: Icon(Icons.heart_broken_outlined), title: Text('Mortalité'))),
+                  const PopupMenuItem(value: 'transfert', child: ListTile(leading: Icon(Icons.swap_horiz), title: Text('Transfert vers un autre lot'))),
+                  const PopupMenuItem(value: 'selection', child: ListTile(leading: Icon(Icons.star_outline), title: Text('Futur reproducteur'))),
                 ],
               ),
             ]),

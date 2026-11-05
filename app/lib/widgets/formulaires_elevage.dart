@@ -1,5 +1,6 @@
 // Formulaires des portées et des lots : contrôle/pesée, sevrage, adoption,
-// mortalité, pesée de lot, transfert, sélection d'un futur reproducteur.
+// mortalité, pesée de lot, transfert, sélection d'un futur reproducteur ;
+// reproducteurs : achat ou don, sortie du cheptel (mort, réforme…).
 import 'package:flutter/material.dart' hide Text, InputDecoration;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -29,6 +30,9 @@ Future<bool> ouvrirTransfert(BuildContext context, LotVue l) => _ouvrir(context,
 Future<bool> ouvrirSelection(BuildContext context,
         {required String sourceType, required String sourceId, required String libelle}) =>
     _ouvrir(context, FormulaireSelection(sourceType: sourceType, sourceId: sourceId, libelle: libelle));
+Future<bool> ouvrirAjoutReproducteur(BuildContext context) => _ouvrir(context, const FormulaireAjoutReproducteur());
+Future<bool> ouvrirSortieReproducteur(BuildContext context, Animal animal) =>
+    _ouvrir(context, FormulaireSortieReproducteur(animal: animal));
 
 /// Saisie d'un poids : nombre + unité (g ou kg).
 class _ChampPoids extends StatelessWidget {
@@ -698,6 +702,266 @@ class _FormulaireSelectionState extends ConsumerState<FormulaireSelection> with 
               ),
               child: Text(_naissance == null ? '—' : dateFr(_naissance)),
             ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------
+// Reproducteur acheté ou reçu en don
+// ---------------------------------------------------------------------
+
+/// Erreur déjà formulée pour l'utilisateur (lue par messageLisible via [message]).
+class _ErreurSaisie implements Exception {
+  const _ErreurSaisie(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+/// Message clair si le numéro de boucle est déjà pris (contrainte unique de la base).
+String _messageAnimal(Object e) {
+  final brut = '$e';
+  if (brut.contains('animaux_ferme_id_code_key') || brut.contains('duplicate key')) {
+    return 'Ce numéro de boucle existe déjà dans la ferme (même pour un animal sorti).';
+  }
+  return messageLisible(e);
+}
+
+class FormulaireAjoutReproducteur extends ConsumerStatefulWidget {
+  const FormulaireAjoutReproducteur({super.key});
+
+  @override
+  ConsumerState<FormulaireAjoutReproducteur> createState() => _FormulaireAjoutReproducteurState();
+}
+
+class _FormulaireAjoutReproducteurState extends ConsumerState<FormulaireAjoutReproducteur> with _Saisie {
+  final _code = TextEditingController();
+  final _observations = TextEditingController();
+  String _sexe = 'F';
+  String? _couleur;
+  String _origine = 'achete';
+  DateTime? _naissance;
+  bool _estimee = true;
+  DateTime _entree = DateTime.now();
+
+  @override
+  void dispose() {
+    _code.dispose();
+    _observations.dispose();
+    super.dispose();
+  }
+
+  void _valider() {
+    final code = _code.text.trim().toUpperCase().replaceAll(' ', '');
+    if (code.isEmpty || _couleur == null || _naissance == null) {
+      afficherMessage(context, 'Indiquez le numéro de boucle, la couleur et la date de naissance.', erreur: true);
+      return;
+    }
+    if (_naissance!.isAfter(_entree)) {
+      afficherMessage(context, 'La date d\'entrée ne peut pas précéder la naissance.', erreur: true);
+      return;
+    }
+    final ferme = ref.read(sessionProvider).ferme!;
+    final actifs = ref.read(animauxProvider(ferme.id)).maybeWhen(data: (l) => l, orElse: () => const <Animal>[]);
+    if (actifs.any((a) => a.code == code)) {
+      afficherMessage(context, 'Ce numéro de boucle existe déjà dans la ferme (même pour un animal sorti).', erreur: true);
+      return;
+    }
+    executer(() async {
+      try {
+        await ajouterReproducteur(ref.read(supabaseProvider),
+            operationId: operation, fermeId: ferme.id, code: code, sexe: _sexe, couleurId: _couleur!,
+            origine: _origine, dateNaissance: _naissance!, naissanceEstimee: _estimee, dateEntree: _entree,
+            observations: _observations.text.trim().isEmpty ? null : _observations.text.trim());
+      } catch (e) {
+        throw _ErreurSaisie(_messageAnimal(e));
+      }
+      return '$code ajouté(e) au cheptel.';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ferme = ref.watch(sessionProvider).ferme!;
+    final couleurs = ref.watch(couleursProvider(ferme.id)).maybeWhen(data: (l) => l, orElse: () => const <CouleurBoucle>[]);
+    final aujourdhui = DateTime.now();
+    return FormulaireCadre(
+      titre: 'Nouveau reproducteur',
+      libelle: 'Ajouter',
+      enCours: enCours,
+      valider: _valider,
+      enfants: [
+        TextField(
+          controller: _code,
+          textCapitalization: TextCapitalization.characters,
+          decoration: const InputDecoration(labelText: 'Numéro de boucle', hintText: 'ex. J-A120'),
+        ),
+        const SizedBox(height: 16),
+        Defilant(child: SegmentedButton<String>(
+          segments: const [
+            ButtonSegment(value: 'F', label: Text('Femelle'), icon: Icon(Icons.female)),
+            ButtonSegment(value: 'M', label: Text('Mâle'), icon: Icon(Icons.male)),
+          ],
+          selected: {_sexe},
+          onSelectionChanged: (s) => setState(() => _sexe = s.first),
+        )),
+        const SizedBox(height: 16),
+        DropdownButtonFormField<String>(
+          initialValue: _couleur,
+          isExpanded: true,
+          decoration: const InputDecoration(labelText: 'Couleur de boucle', helperText: 'Elle indique la race'),
+          items: [
+            for (final c in couleurs)
+              DropdownMenuItem(
+                value: c.id,
+                child: Row(children: [
+                  Icon(Icons.circle, size: 14, color: couleurDepuisHex(c.hex)),
+                  const SizedBox(width: 8),
+                  Text(c.nom),
+                ]),
+              ),
+          ],
+          onChanged: (v) => setState(() => _couleur = v),
+        ),
+        const SizedBox(height: 16),
+        Defilant(child: SegmentedButton<String>(
+          segments: [for (final e in originesReproducteur.entries) ButtonSegment(value: e.key, label: Text(e.value))],
+          selected: {_origine},
+          onSelectionChanged: (s) => setState(() => _origine = s.first),
+        )),
+        const SizedBox(height: 16),
+        InkWell(
+          onTap: () async {
+            final d = await showDatePicker(
+              context: context,
+              initialDate: _naissance ?? aujourdhui.subtract(const Duration(days: 150)),
+              firstDate: aujourdhui.subtract(const Duration(days: 365 * 6)),
+              lastDate: aujourdhui,
+            );
+            if (d != null) setState(() => _naissance = d);
+          },
+          child: InputDecorator(
+            decoration: const InputDecoration(labelText: 'Date de naissance', prefixIcon: Icon(Icons.cake_outlined)),
+            child: Text(_naissance == null ? '—' : dateFr(_naissance)),
+          ),
+        ),
+        CheckboxListTile(
+          value: _estimee,
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          title: const Text('Date de naissance estimée'),
+          onChanged: (v) => setState(() => _estimee = v ?? true),
+        ),
+        const SizedBox(height: 8),
+        ChampDate(
+          libelle: 'Date d\'entrée dans le cheptel',
+          date: _entree,
+          premiere: aujourdhui.subtract(const Duration(days: 365 * 6)),
+          onChange: (d) => setState(() => _entree = d),
+        ),
+        const SizedBox(height: 16),
+        TextField(controller: _observations, maxLines: 2, decoration: const InputDecoration(labelText: 'Observations (facultatif)')),
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------
+// Sortie d'un reproducteur : mort, réforme, consommation, don
+// ---------------------------------------------------------------------
+
+class FormulaireSortieReproducteur extends ConsumerStatefulWidget {
+  const FormulaireSortieReproducteur({super.key, required this.animal});
+  final Animal animal;
+
+  @override
+  ConsumerState<FormulaireSortieReproducteur> createState() => _FormulaireSortieReproducteurState();
+}
+
+class _FormulaireSortieReproducteurState extends ConsumerState<FormulaireSortieReproducteur> with _Saisie {
+  final _observations = TextEditingController();
+  String? _motif;
+  String? _cause;
+  DateTime _date = DateTime.now();
+
+  @override
+  void dispose() {
+    _observations.dispose();
+    super.dispose();
+  }
+
+  void _valider(String motif) {
+    if (motif == 'mort' && _cause == null) {
+      afficherMessage(context, 'Choisissez la cause présumée du décès.', erreur: true);
+      return;
+    }
+    final ferme = ref.read(sessionProvider).ferme!;
+    final a = widget.animal;
+    final obs = _observations.text.trim().isEmpty ? null : _observations.text.trim();
+    executer(() async {
+      final client = ref.read(supabaseProvider);
+      if (motif == 'mort') {
+        await enregistrerMortalite(client,
+            operationId: operation, fermeId: ferme.id, sujetType: 'animal', sujetId: a.id,
+            date: _date, quantite: 1, cause: _cause!, observations: obs);
+        return 'Décès de ${a.code} enregistré : retiré(e) du cheptel.';
+      }
+      await sortirAnimal(client, operationId: operation, animalId: a.id, date: _date, motif: motif, observations: obs);
+      return '${a.code} retiré(e) du cheptel (${(motifsSortie[motif] ?? motif).toLowerCase()}).';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ferme = ref.watch(sessionProvider).ferme!;
+    final a = widget.animal;
+    final motifs = motifsSortiePour(ferme.role);
+    final motif = _motif ?? (motifs.isEmpty ? null : motifs.first);
+    final causes = ref.watch(listesProvider).maybeWhen(data: (m) => m['cause_mortalite'] ?? const <ValeurListe>[], orElse: () => const <ValeurListe>[]);
+    return FormulaireCadre(
+      titre: 'Retirer ${a.code} du cheptel',
+      enCours: enCours,
+      valider: motif == null ? () => Navigator.pop(context) : () => _valider(motif),
+      libelle: motif == null ? 'Fermer' : 'Enregistrer',
+      enfants: [
+        if (motif == null)
+          const Text('Votre rôle ne permet pas de retirer un reproducteur.')
+        else ...[
+          Defilant(child: SegmentedButton<String>(
+            segments: [for (final m in motifs) ButtonSegment(value: m, label: Text(motifsSortie[m]!))],
+            selected: {motif},
+            onSelectionChanged: (s) => setState(() => _motif = s.first),
+          )),
+          const SizedBox(height: 16),
+          ChampDate(
+            libelle: motif == 'mort' ? 'Date du décès' : 'Date de sortie',
+            date: _date,
+            premiere: a.dateNaissance,
+            onChange: (d) => setState(() => _date = d),
+          ),
+          if (motif == 'mort') ...[
+            const SizedBox(height: 16),
+            DropdownButtonFormField<String>(
+              initialValue: _cause,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Cause présumée'),
+              items: [for (final c in causes) DropdownMenuItem(value: c.code, child: Text(c.libelle))],
+              onChanged: (v) => setState(() => _cause = v),
+            ),
+          ],
+          const SizedBox(height: 16),
+          TextField(
+            controller: _observations,
+            maxLines: 2,
+            decoration: InputDecoration(labelText: motif == 'mort' ? 'Observations (symptômes…)' : 'Observations (facultatif)'),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Pour une vente, passez par Ventes (produit « Reproducteur »).',
+            style: TextStyle(color: Theme.of(context).colorScheme.outline),
           ),
         ],
       ],

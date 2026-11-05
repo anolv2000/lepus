@@ -7,9 +7,10 @@ import 'package:lepus/app/theme.dart';
 import 'package:lepus/widgets/lepus_ui.dart';
 
 void main() {
-  test('apparence : sombre par défaut, valeur enregistrée relue', () {
-    expect(Apparence.depuis(null), Apparence.sombre);
-    expect(Apparence.depuis('inconnue'), Apparence.sombre);
+  test('apparence : clair par défaut, valeur enregistrée relue', () {
+    expect(Apparence.depuis(null), Apparence.clair);
+    expect(Apparence.depuis('inconnue'), Apparence.clair);
+    expect(Apparence.depuis('sombre'), Apparence.sombre);
     expect(Apparence.depuis('clair'), Apparence.clair);
     expect(Apparence.depuis('automatique').mode, ThemeMode.system);
     expect(Apparence.sombre.mode, ThemeMode.dark);
@@ -23,8 +24,12 @@ void main() {
     expect(sombre.scaffoldBackgroundColor, const Color(0xFF0F0E0C));
     expect(sombre.colorScheme.primary, orLepus);
     expect(sombre.extension<TonsLepus>()?.accent, orLepus);
-    expect(clair.extension<TonsLepus>()?.fond, const Color(0xFFF5EFE6));
+    expect(clair.extension<TonsLepus>()?.fond, const Color(0xFFF4F7F5));
     expect(clair.colorScheme.primary, vertLepus2);
+    expect(vertLepus2, const Color(0xFF2F7D5B));
+    // Élément choisi (onglet, bouton principal) : vert nuit, texte blanc
+    expect(clair.extension<TonsLepus>()?.accentFond, nuitLepus);
+    expect(clair.extension<TonsLepus>()?.surAccent, Colors.white);
     expect(sombre.textTheme.bodyMedium?.fontFamily, policeLepus);
   });
 

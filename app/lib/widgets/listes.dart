@@ -19,6 +19,7 @@ IconData iconeTache(String type) => switch (type) {
       'sevrage' => Icons.cruelty_free,
       'soin' => Icons.medical_services,
       'stock' => Icons.inventory_2,
+      'abattage' => Icons.ac_unit,
       _ => Icons.task_alt,
     };
 

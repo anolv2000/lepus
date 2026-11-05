@@ -16,6 +16,7 @@ import '../widgets/formulaires_reproduction.dart';
 import '../widgets/defilant.dart';
 import '../widgets/lepus_ui.dart';
 import '../i18n/i18n.dart';
+import '../data/abattage.dart';
 
 List<T> _donnees<T>(AsyncValue<List<T>> v) => v.maybeWhen(data: (l) => l, orElse: () => <T>[]);
 
@@ -287,12 +288,13 @@ Future<void> _annulerVente(BuildContext context, WidgetRef ref, VenteVue v, Stri
   final motif = await demanderMotif(
       context,
       'Annuler la vente ${v.code} (${montantTexte(v.montant)}) ? Les lapins reviennent dans leur lot, leur portée '
-      'ou l\'élevage. La vente reste visible, marquée annulée.',
+      'ou l\'élevage, les carcasses au congélateur. La vente reste visible, marquée annulée.',
       titre: 'Annuler la vente ?');
   if (motif == null || !context.mounted) return;
   try {
     final res = await annulerVente(ref.read(supabaseProvider), operationId: nouvelleOperation(), venteId: v.id, motif: motif);
     await rafraichirFinances(ref, fermeId);
+    rafraichirCongelateur(ref, fermeId); // les carcasses vendues reviennent au congélateur
     final rembourser = (res['montant_encaisse_a_rembourser'] as num?)?.toDouble() ?? 0;
     if (context.mounted) {
       afficherMessage(context,

@@ -68,7 +68,7 @@ class ConfigManquante extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: themeLepus(),
+      theme: themeLepus(sombre: false),
       home: const Scaffold(
         body: Center(
           child: Padding(

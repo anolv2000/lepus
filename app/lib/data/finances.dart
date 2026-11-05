@@ -221,6 +221,7 @@ const libellesTypesVente = {
   'lapin_vif': 'Lapins vivants',
   'reproducteur': 'Reproducteur',
   'carcasse': 'Carcasses',
+  'viande': 'Viande (congélateur)',
   'fumier': 'Fumier',
   'peau': 'Peaux',
   'autre': 'Autre',
@@ -320,12 +321,18 @@ class LigneVenteSaisie {
   double? prix; // par tête (ou par unité), ou par kg si [parKg]
   bool parKg;
 
+  /// Viande : carcasses vendables au congélateur (le poids est celui des carcasses qui sortiront).
+  int? disponible;
+
   bool get avecLapins => typesAvecLapins.contains(type);
+  bool get estViande => type == 'viande';
   double? get montant => montantLigne(quantite: quantite, prix: prix, poidsKg: poidsKg, parKg: parKg);
 
   Map<String, dynamic> versJson() {
     final m = montant;
     final q = quantite;
+    // Viande : la base choisit les carcasses et recalcule le montant au kg avec leur poids réel
+    if (estViande) return {'type_produit': type, 'quantite': q, 'prix_unitaire': prix, 'prix_au_kg': parKg, 'montant': m};
     return {
       'type_produit': type,
       if (avecLapins) '${sourceType}_id': sourceId,
@@ -348,6 +355,11 @@ String? verifierVente(List<LigneVenteSaisie> lignes) {
       if (l.sourceId == null) return 'Choisissez le lot, la portée ou l\'animal vendu.';
       if (q != q.roundToDouble()) return 'Le nombre de lapins doit être entier.';
       if (l.sourceType == 'animal' && q != 1) return 'Un animal identifié compte pour 1.';
+    }
+    if (l.estViande) {
+      if (q != q.roundToDouble()) return 'Le nombre de carcasses doit être entier.';
+      final dispo = l.disponible ?? 0;
+      if (q > dispo) return 'Il ne reste que $dispo carcasse(s) au congélateur.';
     }
     if (l.parKg && (l.poidsKg == null || l.poidsKg! <= 0)) return 'Indiquez le poids total pour un prix au kg.';
     if (l.montant == null) return 'Indiquez le prix de chaque ligne.';

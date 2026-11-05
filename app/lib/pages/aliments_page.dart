@@ -42,7 +42,7 @@ class _AlimentsPageState extends ConsumerState<AlimentsPage> {
     final parId = {for (final p in produits) p.id: p};
     final maintenant = DateTime.now();
     final aujourdhui = DateTime(maintenant.year, maintenant.month, maintenant.day);
-    final desktop = context.format == FormatEcran.desktop;
+    final desktop = context.grandEcran;
 
     return distributions.when(
       loading: () => const Center(child: CircularProgressIndicator()),
@@ -252,8 +252,8 @@ class _TuileAliment extends StatelessWidget {
     final p = produit;
     final fond = switch (etatStock(p)) {
       EtatStock.rupture => const Color(0xFFB23E2C),
-      EtatStock.bas => terreCuite,
-      EtatStock.ok => context.tons.heros,
+      EtatStock.bas => context.estSombre ? terreCuite : orangeLepus,
+      EtatStock.ok => context.estSombre ? context.tons.heros : vertLepus2,
     };
     final jours = p.quantite <= 0 ? 'Rupture' : (p.joursRestants == null ? stockTexte(p) : '≈ ${p.joursRestants} j');
     return Container(

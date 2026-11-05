@@ -364,3 +364,69 @@ Future<Map<String, dynamic>> selectionnerReproducteur(SupabaseClient c,
         if (dateNaissance != null) 'date_naissance_estimee': true,
       },
     }));
+
+// ---------------------------------------------------------------------
+// Reproducteurs : achat ou don, sortie du cheptel
+// ---------------------------------------------------------------------
+
+/// Origines possibles d'un reproducteur venu de l'extérieur (rpc_enregistrer_animal).
+const originesReproducteur = {'achete': 'Acheté', 'don': 'Reçu en don'};
+
+/// Motifs de sortie d'un reproducteur. La vente passe par Ventes (produit « Reproducteur »).
+const motifsSortie = {'mort': 'Mort', 'reforme': 'Réforme', 'consommation': 'Consommé', 'don': 'Donné'};
+
+const _elevageSaisieRoles = {'proprietaire', 'administrateur', 'responsable_elevage', 'animalier'};
+const _elevageValidationRoles = {'proprietaire', 'administrateur', 'responsable_elevage'};
+const _mortaliteRoles = {'proprietaire', 'administrateur', 'responsable_elevage', 'animalier', 'agent_sante'};
+
+/// Ajouter un reproducteur acheté ou reçu (groupe « elevage_s » de la base).
+bool peutAjouterReproducteur(String role) => _elevageSaisieRoles.contains(role);
+
+/// Motifs de sortie permis pour un rôle : décès (« mortalite_s »), autres sorties (« elevage_v »).
+List<String> motifsSortiePour(String role) => [
+      if (_mortaliteRoles.contains(role)) 'mort',
+      if (_elevageValidationRoles.contains(role)) ...['reforme', 'consommation', 'don'],
+    ];
+
+/// Reproducteur acheté ou reçu en don : entre dans le cheptel à [dateEntree].
+Future<Map<String, dynamic>> ajouterReproducteur(SupabaseClient c,
+        {required String operationId,
+        required String fermeId,
+        required String code,
+        required String sexe,
+        required String couleurId,
+        required String origine,
+        required DateTime dateNaissance,
+        required bool naissanceEstimee,
+        required DateTime dateEntree,
+        String? observations}) async =>
+    _map(await c.rpc('rpc_enregistrer_animal', params: {
+      'p_operation_id': operationId,
+      'p_ferme_id': fermeId,
+      'p_animal': {
+        'code': code,
+        'sexe': sexe,
+        'couleur_boucle_id': couleurId,
+        'origine': origine,
+        'date_naissance': dateIso(dateNaissance),
+        'date_naissance_estimee': naissanceEstimee,
+        'date_entree': dateIso(dateEntree),
+        'categorie': 'reproducteur',
+        'observations': ?observations,
+      },
+    }));
+
+/// Sortie d'un reproducteur pour réforme, consommation ou don (le décès passe par [enregistrerMortalite]).
+Future<Map<String, dynamic>> sortirAnimal(SupabaseClient c,
+        {required String operationId,
+        required String animalId,
+        required DateTime date,
+        required String motif,
+        String? observations}) async =>
+    _map(await c.rpc('rpc_sortir_animal', params: {
+      'p_operation_id': operationId,
+      'p_animal_id': animalId,
+      'p_date': dateIso(date),
+      'p_motif': motif,
+      'p_observations': observations,
+    }));

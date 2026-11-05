@@ -42,7 +42,7 @@ class _ParametresPageState extends ConsumerState<ParametresPage> {
     final ferme = ref.watch(sessionProvider).ferme;
     if (ferme == null) return const SizedBox.shrink();
     final marge = margeContenu(context);
-    final bureau = context.format == FormatEcran.desktop;
+    final bureau = context.grandEcran;
     String n<T>(AsyncValue<List<T>> v) => v.maybeWhen(data: (l) => '${l.length}', orElse: () => '…');
     return ListView(
       padding: EdgeInsets.fromLTRB(marge, 4, marge, 28),
@@ -140,7 +140,7 @@ class _Pilule extends StatelessWidget {
     final t = context.tons;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(color: t.accentFond, borderRadius: BorderRadius.circular(20)),
+      decoration: BoxDecoration(color: context.estSombre ? t.accentFond : t.pale, borderRadius: BorderRadius.circular(20)),
       child: Text(texte, style: TextStyle(fontSize: 13, fontWeight: fort ? FontWeight.w700 : FontWeight.w600, color: t.accent)),
     );
   }
@@ -335,7 +335,7 @@ class _FormulaireParametreState extends ConsumerState<_FormulaireParametre> with
   @override
   Widget build(BuildContext context) {
     final p = widget.parametre;
-    final suffixe = switch (p.unite) { 'ratio' => '%', 'jours' => 'jours', 'lapins' => 'lapins', _ => null };
+    final suffixe = switch (p.unite) { 'ratio' => '%', 'jours' => 'jours', 'lapins' => 'lapins', 'kg' => 'kg', _ => null };
     return FormulaireCadre(
       titre: p.libelle,
       enCours: enCours,
