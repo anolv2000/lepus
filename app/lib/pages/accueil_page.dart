@@ -425,9 +425,21 @@ class AlertesPage extends ConsumerWidget {
           alertes: l,
           action: (a) => actionAlerte(a, ferme.role),
           onTap: (a) => ouvrirAlerte(context, ref, a, ferme.id),
+          onEffacer: peutEffacerAlertes(ferme.role) ? (choisies) => _effacer(context, ref, ferme.id, choisies) : null,
         ),
       ),
     );
+  }
+}
+
+Future<void> _effacer(BuildContext context, WidgetRef ref, String fermeId, List<Alerte> alertes) async {
+  try {
+    final n = await effacerAlertes(ref.read(supabaseProvider), fermeId, ids: [for (final a in alertes) a.id]);
+    if (context.mounted) afficherMessage(context, n > 1 ? '$n alertes effacées' : (n == 1 ? 'Alerte effacée' : 'Rien à effacer'));
+  } catch (e) {
+    if (context.mounted) afficherMessage(context, messageLisible(e), erreur: true);
+  } finally {
+    ref.invalidate(alertesProvider(fermeId));
   }
 }
 

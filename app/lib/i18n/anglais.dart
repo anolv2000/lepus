@@ -1260,6 +1260,14 @@ const Map<String, String> anglaisExact = {
   'Poids au sevrage': 'Weaning weight',
   'Poids moyen des lapereaux selon l\'âge (6 portées pesées les plus récentes)': 'Average kit weight by age (6 most recently weighed litters)',
   'Poids moyen des lapereaux selon l\'âge (6 portées pesées les plus récentes) ; pointillés : poids attendu': 'Average kit weight by age (6 most recently weighed litters); dotted line: expected weight',
+  // Effacer les alertes
+  'Effacer cette alerte': 'Clear this alert',
+  'Effacer l\'alerte': 'Clear the alert',
+  'Effacer l\'alerte ?': 'Clear the alert?',
+  'Elles disparaissent de la liste pour toute la ferme. Une alerte revient si la situation s\'aggrave, et disparaît d\'elle-même quand elle est réglée.':
+      'They are removed from the list for the whole farm. An alert comes back if the situation gets worse, and goes away by itself once it is resolved.',
+  'Alerte effacée': 'Alert cleared',
+  'Rien à effacer': 'Nothing to clear',
 };
 
 const Map<String, String> anglaisModeles = {
@@ -1672,4 +1680,9 @@ const Map<String, String> anglaisModeles = {
   '{} g/j': '{} g/day',
   'Dernière pesée avant J{} (0 si la portée n\'a pas été pesée à cet âge)': 'Last weighing before D{} (0 if the litter was not weighed at that age)',
   'mère {}': 'doe {}',
+  // Effacer les alertes
+  'Effacer les {} alertes affichées': 'Clear the {} alerts shown',
+  'Tout effacer ({})': 'Clear all ({})',
+  'Effacer {} alertes ?': 'Clear {} alerts?',
+  '{} alertes effacées': '{} alerts cleared',
 };

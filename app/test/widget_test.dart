@@ -191,6 +191,26 @@ void main() {
         home: Scaffold(body: ListeAlertes(alertes: [alerte('a', Gravite.critique, DateTime(2026, 10, 21, 6))])),
       ));
       expect(find.text('Critique · Stock bas'), findsOneWidget);
+      expect(find.byTooltip('Effacer cette alerte'), findsNothing);
+    });
+
+    testWidgets('alertes : effacer (propriétaire, administrateur)', (tester) async {
+      List<Alerte>? effacees;
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: ListeAlertes(
+            alertes: [alerte('a', Gravite.critique, DateTime(2026, 10, 21, 6)), alerte('b', Gravite.attention, DateTime(2026, 10, 21, 7))],
+            onEffacer: (l) async => effacees = l,
+          ),
+        ),
+      ));
+      await tester.tap(find.byTooltip('Effacer cette alerte').first);
+      expect(effacees?.length, 1);
+      await tester.tap(find.text('Tout effacer (2)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Effacer'));
+      await tester.pumpAndSettle();
+      expect(effacees?.length, 2);
     });
   });
 }

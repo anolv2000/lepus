@@ -41,17 +41,27 @@ final tachesProvider = FutureProvider.family<List<Tache>, String>((ref, fermeId)
   return lignes.map(Tache.depuisJson).toList();
 });
 
-/// Alertes non résolues de la ferme.
+/// Alertes en cours de la ferme (ni résolues ni effacées).
 final alertesProvider = FutureProvider.family<List<Alerte>, String>((ref, fermeId) async {
   final lignes = await ref
       .watch(supabaseProvider)
       .from('alertes')
       .select('id, type, gravite, message, statut, cree_le, objet_type, objet_id')
       .eq('ferme_id', fermeId)
-      .neq('statut', 'resolue')
+      .eq('statut', 'active')
       .order('cree_le', ascending: false);
   return lignes.map(Alerte.depuisJson).toList();
 });
+
+/// Effacer des alertes : propriétaire et administrateur seulement (comme la base).
+bool peutEffacerAlertes(String role) => role == 'proprietaire' || role == 'administrateur';
+
+/// Efface les alertes données (toutes les alertes en cours si [ids] est null) ; renvoie le nombre effacé.
+/// Une alerte effacée revient si elle s'aggrave ; elle disparaît d'elle-même quand la situation est réglée.
+Future<int> effacerAlertes(SupabaseClient client, String fermeId, {List<String>? ids}) async {
+  final res = await client.rpc('rpc_effacer_alertes', params: {'p_ferme_id': fermeId, 'p_alerte_ids': ?ids});
+  return ((res as Map)['effacees'] as num).toInt();
+}
 
 /// Recalcule alertes et tâches de la ferme (contrôle quotidien à la demande).
 Future<void> actualiserAlertes(SupabaseClient client, String fermeId) async {

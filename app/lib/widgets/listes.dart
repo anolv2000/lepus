@@ -132,10 +132,13 @@ class _LigneTache extends StatelessWidget {
 /// Écran des alertes (maquette « Desktop — Alertes », déclinée sur les 4 formats) :
 /// chiffres par gravité, recherche, onglets Toutes / Critiques / Attention, lignes avec action.
 class ListeAlertes extends StatefulWidget {
-  const ListeAlertes({super.key, required this.alertes, this.onTap, this.action});
+  const ListeAlertes({super.key, required this.alertes, this.onTap, this.action, this.onEffacer});
 
   final List<Alerte> alertes;
   final ValueChanged<Alerte>? onTap;
+
+  /// Effacer des alertes (propriétaire, administrateur) ; null = pas proposé.
+  final Future<void> Function(List<Alerte>)? onEffacer;
 
   /// Libellé de l'action proposée pour une alerte (null = pas d'action).
   final String? Function(Alerte)? action;
@@ -147,6 +150,24 @@ class ListeAlertes extends StatefulWidget {
 class _ListeAlertesState extends State<ListeAlertes> {
   Gravite? _gravite; // null = toutes
   String _recherche = '';
+
+  Future<void> _effacerTout(BuildContext context, List<Alerte> alertes) async {
+    final n = alertes.length;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogue) => AlertDialog(
+        title: Text(n > 1 ? 'Effacer $n alertes ?' : 'Effacer l\'alerte ?'),
+        content: const Text(
+            'Elles disparaissent de la liste pour toute la ferme. Une alerte revient si la situation s\'aggrave, '
+            'et disparaît d\'elle-même quand elle est réglée.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogue, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(dialogue, true), child: const Text('Effacer')),
+        ],
+      ),
+    );
+    if (ok == true) await widget.onEffacer!(alertes);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -198,9 +219,30 @@ class _ListeAlertesState extends State<ListeAlertes> {
             onChoix: (g) => setState(() => _gravite = g),
           ),
         ),
+        if (widget.onEffacer != null && affichees.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: OutlinedButton.icon(
+                onPressed: () => _effacerTout(context, affichees),
+                icon: const Icon(Icons.clear_all),
+                label: Text(affichees.length < alertes.length
+                    ? 'Effacer les ${affichees.length} alertes affichées'
+                    : (alertes.length > 1 ? 'Tout effacer (${alertes.length})' : 'Effacer l\'alerte')),
+              ),
+            ),
+          ),
         if (affichees.isEmpty) CarteVerre(child: Text('Aucune alerte ne correspond.', style: TextStyle(color: context.tons.texteDoux))),
         GrilleAdaptative(children: [
-          for (final a in affichees) _LigneAlerte(alerte: a, date: format.format(a.creeLe), action: widget.action?.call(a), onTap: widget.onTap),
+          for (final a in affichees)
+            _LigneAlerte(
+              alerte: a,
+              date: format.format(a.creeLe),
+              action: widget.action?.call(a),
+              onTap: widget.onTap,
+              onEffacer: widget.onEffacer == null ? null : () => widget.onEffacer!([a]),
+            ),
         ]),
       ],
     );
@@ -208,12 +250,13 @@ class _ListeAlertesState extends State<ListeAlertes> {
 }
 
 class _LigneAlerte extends StatelessWidget {
-  const _LigneAlerte({required this.alerte, required this.date, this.action, this.onTap});
+  const _LigneAlerte({required this.alerte, required this.date, this.action, this.onTap, this.onEffacer});
 
   final Alerte alerte;
   final String date;
   final String? action;
   final ValueChanged<Alerte>? onTap;
+  final VoidCallback? onEffacer;
 
   @override
   Widget build(BuildContext context) {
@@ -245,6 +288,12 @@ class _LigneAlerte extends StatelessWidget {
           const SizedBox(width: 8),
           BoutonAction(libelle: action!, onPressed: onTap == null ? null : () => onTap!(a)),
         ],
+        if (onEffacer != null)
+          IconButton(
+            tooltip: tr('Effacer cette alerte'),
+            icon: Icon(Icons.close, size: 20, color: t.texteDiscret),
+            onPressed: onEffacer,
+          ),
       ]),
     );
   }
