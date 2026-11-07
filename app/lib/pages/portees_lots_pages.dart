@@ -10,6 +10,7 @@ import '../data/reproduction.dart';
 import '../widgets/abattage.dart';
 import '../widgets/etats.dart';
 import '../widgets/formulaires_elevage.dart';
+import '../widgets/gestion_lots.dart';
 import '../widgets/defilant.dart';
 import '../widgets/lepus_ui.dart';
 import '../widgets/listes.dart';
@@ -95,6 +96,7 @@ class _PorteesPageState extends ConsumerState<PorteesPage> {
                     age: maintenant.difference(p.dateNaissance).inDays,
                     ageSevrage: ageSevrage,
                     pesee: dernierePesee(pesees, porteeId: p.id),
+                    role: ferme.role,
                   ),
               ]),
             ],
@@ -112,9 +114,17 @@ Future<bool> _ouvrirSuivi(BuildContext context, PorteeVue p) async {
 }
 
 class _CartePortee extends StatelessWidget {
-  const _CartePortee({required this.portee, required this.mere, required this.age, required this.ageSevrage, this.pesee});
+  const _CartePortee({
+    required this.portee,
+    required this.mere,
+    required this.age,
+    required this.ageSevrage,
+    required this.role,
+    this.pesee,
+  });
 
   final PorteeVue portee;
+  final String role;
   final Animal? mere;
   final int age;
   final int ageSevrage;
@@ -137,6 +147,7 @@ class _CartePortee extends StatelessWidget {
             '${p.nesVivants} nés vivants',
           ];
     final retard = aSevrer && age > ageSevrage + 2;
+    final gestion = peutGererPortee(role);
     return LigneV2(
       icone: Icons.child_friendly_outlined,
       couleur: mere?.couleur ?? couleurV2(context, active ? TonV2.vert : TonV2.neutre),
@@ -146,7 +157,16 @@ class _CartePortee extends StatelessWidget {
       couleurAlerte: retard ? couleurV2(context, TonV2.rouge) : couleurV2(context, TonV2.terre),
       onTap: () => context.go('/portees/${p.id}'),
       trailing: !active
-          ? null
+          ? (gestion
+              ? PopupMenuButton<String>(
+                  tooltip: tr('Gérer la portée'),
+                  onSelected: (choix) => choix == 'modifier' ? ouvrirModificationPortee(context, p) : ouvrirSuppressionPortee(context, p),
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'modifier', child: ListTile(leading: Icon(Icons.edit_outlined), title: Text('Modifier la portée'))),
+                    PopupMenuItem(value: 'supprimer', child: ListTile(leading: Icon(Icons.delete_outline), title: Text('Supprimer la portée'))),
+                  ],
+                )
+              : null)
           : Row(mainAxisSize: MainAxisSize.min, children: [
               BoutonAction(
                 libelle: aSevrer ? 'Sevrer' : 'Contrôle',
@@ -161,15 +181,22 @@ class _CartePortee extends StatelessWidget {
                   'mortalite' => ouvrirMortalite(context,
                       sujetType: 'portee', sujetId: p.id, libelle: 'la portée ${p.code}', effectif: p.effectif),
                   'suivi' => _ouvrirSuivi(context, p),
+                  'modifier' => ouvrirModificationPortee(context, p),
+                  'supprimer' => ouvrirSuppressionPortee(context, p),
                   _ => ouvrirSelection(context, sourceType: 'portee', sourceId: p.id, libelle: p.code),
                 },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'suivi', child: ListTile(leading: Icon(Icons.show_chart), title: Text('Suivi des poids'))),
-                  PopupMenuItem(value: 'controle', child: ListTile(leading: Icon(Icons.fact_check), title: Text('Contrôle et pesée'))),
-                  PopupMenuItem(value: 'sevrage', child: ListTile(leading: IconeTache('sevrage'), title: Text('Sevrage vers un lot'))),
-                  PopupMenuItem(value: 'adoption', child: ListTile(leading: Icon(Icons.swap_horiz), title: Text('Adoption par une autre mère'))),
-                  PopupMenuItem(value: 'mortalite', child: ListTile(leading: Icon(Icons.heart_broken_outlined), title: Text('Mortalité'))),
-                  PopupMenuItem(value: 'selection', child: ListTile(leading: Icon(Icons.star_outline), title: Text('Futur reproducteur'))),
+                itemBuilder: (_) => [
+                  const PopupMenuItem(value: 'suivi', child: ListTile(leading: Icon(Icons.show_chart), title: Text('Suivi des poids'))),
+                  const PopupMenuItem(value: 'controle', child: ListTile(leading: Icon(Icons.fact_check), title: Text('Contrôle et pesée'))),
+                  const PopupMenuItem(value: 'sevrage', child: ListTile(leading: IconeTache('sevrage'), title: Text('Sevrage vers un lot'))),
+                  const PopupMenuItem(value: 'adoption', child: ListTile(leading: Icon(Icons.swap_horiz), title: Text('Adoption par une autre mère'))),
+                  const PopupMenuItem(value: 'mortalite', child: ListTile(leading: Icon(Icons.heart_broken_outlined), title: Text('Mortalité'))),
+                  const PopupMenuItem(value: 'selection', child: ListTile(leading: Icon(Icons.star_outline), title: Text('Futur reproducteur'))),
+                  if (gestion) const PopupMenuDivider(),
+                  if (gestion)
+                    const PopupMenuItem(value: 'modifier', child: ListTile(leading: Icon(Icons.edit_outlined), title: Text('Modifier la portée'))),
+                  if (gestion)
+                    const PopupMenuItem(value: 'supprimer', child: ListTile(leading: Icon(Icons.delete_outline), title: Text('Supprimer la portée'))),
                 ],
               ),
             ]),
@@ -218,6 +245,14 @@ class _LotsPageState extends ConsumerState<LotsPage> {
           child: ListView(
             padding: EdgeInsets.fromLTRB(marge, 0, marge, 28),
             children: [
+              if (peutConstituerLot(ferme.role))
+                ActionsRubrique(children: [
+                  FilledButton.icon(
+                    onPressed: () => ouvrirConstitutionLot(context),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Constituer un lot'),
+                  ),
+                ]),
               BandeauRubrique(
                 image: 'assets/images/cheptel.jpg',
                 alignementPhoto: const Alignment(0, -0.2),
@@ -246,7 +281,9 @@ class _LotsPageState extends ConsumerState<LotsPage> {
               if (liste.isEmpty)
                 EtatVide(
                   icone: Icons.groups,
-                  message: _actifs ? 'Aucun lot actif. Les lots se créent au sevrage d\'une portée.' : 'Aucun lot clôturé.',
+                  message: _actifs
+                      ? 'Aucun lot actif. Les lots se créent au sevrage d\'une portée, ou avec « Constituer un lot ».'
+                      : 'Aucun lot clôturé.',
                 ),
               GrilleAdaptative(children: [
                 for (final l in liste)
@@ -282,6 +319,7 @@ class _CarteLot extends StatelessWidget {
     final alerte = taux > seuil;
     final age = DateTime.now().difference(l.dateConstitution).inDays;
     final abattable = l.objectif == 'engraissement' && peutAbattre(role);
+    final gestion = peutGererLot(role);
     final pret = l.actif && l.objectif == 'engraissement' && lotPretAbattage(pesee?.poidsMoyenKg, poidsAbattage);
     return LigneV2(
       texteBulle: '${l.effectif}',
@@ -299,7 +337,18 @@ class _CarteLot extends StatelessWidget {
               ? couleurV2(context, TonV2.vert)
               : (l.morts > 0 ? couleurV2(context, TonV2.terre) : context.tons.texteDiscret),
       trailing: !l.actif
-          ? PastilleStatut(texte: 'Clôturé', couleur: couleurV2(context, TonV2.neutre))
+          ? Row(mainAxisSize: MainAxisSize.min, children: [
+              PastilleStatut(texte: 'Clôturé', couleur: couleurV2(context, TonV2.neutre)),
+              if (gestion)
+                PopupMenuButton<String>(
+                  tooltip: tr('Gérer le lot'),
+                  onSelected: (choix) => choix == 'modifier' ? ouvrirModificationLot(context, l) : ouvrirSuppressionLot(context, l),
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'modifier', child: ListTile(leading: Icon(Icons.edit_outlined), title: Text('Modifier le lot'))),
+                    PopupMenuItem(value: 'supprimer', child: ListTile(leading: Icon(Icons.delete_outline), title: Text('Supprimer le lot'))),
+                  ],
+                ),
+            ])
           : Row(mainAxisSize: MainAxisSize.min, children: [
               if (pret && abattable)
                 BoutonAction(libelle: 'Abattre', onPressed: () => ouvrirAbattage(context, l))
@@ -313,6 +362,10 @@ class _CarteLot extends StatelessWidget {
                   'mortalite' => ouvrirMortalite(context,
                       sujetType: 'lot', sujetId: l.id, libelle: 'le lot ${l.code}', effectif: l.effectif),
                   'transfert' => ouvrirTransfert(context, l),
+                  'nouveau' => ouvrirConstitutionLot(context, depuis: l),
+                  'modifier' => ouvrirModificationLot(context, l),
+                  'cloturer' => ouvrirClotureLot(context, l),
+                  'supprimer' => ouvrirSuppressionLot(context, l),
                   _ => ouvrirSelection(context, sourceType: 'lot', sourceId: l.id, libelle: 'lot ${l.code}'),
                 },
                 itemBuilder: (_) => [
@@ -323,6 +376,15 @@ class _CarteLot extends StatelessWidget {
                   const PopupMenuItem(value: 'mortalite', child: ListTile(leading: Icon(Icons.heart_broken_outlined), title: Text('Mortalité'))),
                   const PopupMenuItem(value: 'transfert', child: ListTile(leading: Icon(Icons.swap_horiz), title: Text('Transfert vers un autre lot'))),
                   const PopupMenuItem(value: 'selection', child: ListTile(leading: Icon(Icons.star_outline), title: Text('Futur reproducteur'))),
+                  if (peutConstituerLot(role) && l.effectif > 0)
+                    const PopupMenuItem(value: 'nouveau', child: ListTile(leading: Icon(Icons.call_split), title: Text('Nouveau lot avec ces lapins'))),
+                  if (gestion) const PopupMenuDivider(),
+                  if (gestion)
+                    const PopupMenuItem(value: 'modifier', child: ListTile(leading: Icon(Icons.edit_outlined), title: Text('Modifier le lot'))),
+                  if (gestion)
+                    const PopupMenuItem(value: 'cloturer', child: ListTile(leading: Icon(Icons.lock_outline), title: Text('Clôturer le lot'))),
+                  if (gestion)
+                    const PopupMenuItem(value: 'supprimer', child: ListTile(leading: Icon(Icons.delete_outline), title: Text('Supprimer le lot'))),
                 ],
               ),
             ]),

@@ -61,4 +61,44 @@ void main() {
     expect(rubriqueDe('/lots')?.disponible, isTrue);
     expect(rubriqueDe('/parametres')?.disponible, isTrue);
   });
+
+  test('lots à la main : qui constitue, qui gère', () {
+    expect(peutConstituerLot('animalier'), isTrue);
+    expect(peutConstituerLot('responsable_elevage'), isTrue);
+    expect(peutConstituerLot('comptable'), isFalse);
+    expect(peutGererLot('proprietaire'), isTrue);
+    expect(peutGererLot('administrateur'), isTrue);
+    expect(peutGererLot('responsable_elevage'), isFalse);
+    expect(peutGererLot('animalier'), isFalse);
+    expect(peutGererPortee('proprietaire'), isTrue);
+    expect(peutGererPortee('administrateur'), isTrue);
+    expect(peutGererPortee('responsable_elevage'), isFalse);
+    expect(peutGererPortee('animalier'), isFalse);
+  });
+
+  test('constitution d\'un lot : contrôles avant envoi', () {
+    const codes = ['001', 'L-A'];
+    expect(verifierConstitution(code: ' ', origine: 'reprise', codesExistants: codes, quantite: 3), 'Indiquez le code du lot.');
+    expect(verifierConstitution(code: 'l-a', origine: 'reprise', codesExistants: codes, quantite: 3), 'Le lot L-A existe déjà.');
+    expect(verifierConstitution(code: '002', origine: 'achat', codesExistants: codes), 'Indiquez le nombre de lapins.');
+    expect(verifierConstitution(code: '002', origine: 'reprise', codesExistants: codes, quantite: 12), isNull);
+    expect(verifierConstitution(code: '002', origine: 'transfert', codesExistants: codes), 'Ajoutez au moins un lot d\'origine.');
+    expect(
+        verifierConstitution(code: '002', origine: 'transfert', codesExistants: codes, sources: [SourceLot(quantite: 2)]),
+        'Choisissez chaque lot d\'origine.');
+    expect(
+        verifierConstitution(
+            code: '002', origine: 'transfert', codesExistants: codes,
+            sources: [SourceLot(lotId: 'a', quantite: 2), SourceLot(lotId: 'a', quantite: 1)], effectifs: {'a': 10}),
+        'Un lot d\'origine est choisi deux fois.');
+    expect(
+        verifierConstitution(
+            code: '002', origine: 'transfert', codesExistants: codes, sources: [SourceLot(lotId: 'a', quantite: 11)], effectifs: {'a': 10}),
+        'Un lot d\'origine ne compte que 10 lapin(s).');
+    expect(
+        verifierConstitution(
+            code: '002', origine: 'transfert', codesExistants: codes,
+            sources: [SourceLot(lotId: 'a', quantite: 4), SourceLot(lotId: 'b', quantite: 6)], effectifs: {'a': 10, 'b': 6}),
+        isNull);
+  });
 }

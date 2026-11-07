@@ -430,3 +430,139 @@ Future<Map<String, dynamic>> sortirAnimal(SupabaseClient c,
       'p_motif': motif,
       'p_observations': observations,
     }));
+
+// ---------------------------------------------------------------------
+// Gestion des lots à la main : constituer (saisie élevage),
+// modifier, clôturer, supprimer (propriétaire et administrateur)
+// ---------------------------------------------------------------------
+
+/// Origines d'un lot constitué à la main.
+const originesLot = {
+  'transfert': 'Lapins d\'autres lots',
+  'reprise': 'Lapins déjà à la ferme (pas encore dans Lepus)',
+  'achat': 'Lapins achetés',
+};
+
+/// Constituer un lot : animalier, responsable d'élevage, administrateur, propriétaire.
+bool peutConstituerLot(String role) => _elevageSaisieRoles.contains(role);
+
+/// Modifier, clôturer ou supprimer un lot : propriétaire et administrateur seulement.
+bool peutGererLot(String role) => role == 'proprietaire' || role == 'administrateur';
+
+/// Lot d'origine d'un lot constitué depuis d'autres lots.
+class SourceLot {
+  SourceLot({this.lotId, this.quantite = 0});
+  String? lotId;
+  int quantite;
+}
+
+/// Contrôle avant envoi de la constitution (null = correcte).
+String? verifierConstitution({
+  required String code,
+  required String origine,
+  required Iterable<String> codesExistants,
+  List<SourceLot> sources = const [],
+  int quantite = 0,
+  Map<String, int> effectifs = const {},
+}) {
+  final c = code.trim().toUpperCase();
+  if (c.isEmpty) return 'Indiquez le code du lot.';
+  if (codesExistants.any((x) => x.trim().toUpperCase() == c)) return 'Le lot $c existe déjà.';
+  if (origine != 'transfert') return quantite > 0 ? null : 'Indiquez le nombre de lapins.';
+  if (sources.isEmpty) return 'Ajoutez au moins un lot d\'origine.';
+  final vus = <String>{};
+  for (final s in sources) {
+    if (s.lotId == null) return 'Choisissez chaque lot d\'origine.';
+    if (!vus.add(s.lotId!)) return 'Un lot d\'origine est choisi deux fois.';
+    if (s.quantite <= 0) return 'Chaque nombre doit être supérieur à 0.';
+    final dispo = effectifs[s.lotId] ?? 0;
+    if (s.quantite > dispo) return 'Un lot d\'origine ne compte que $dispo lapin(s).';
+  }
+  return null;
+}
+
+Future<Map<String, dynamic>> constituerLot(SupabaseClient c,
+        {required String operationId,
+        required String fermeId,
+        required String code,
+        required DateTime date,
+        required String origine,
+        String objectif = 'engraissement',
+        String? raceId,
+        List<SourceLot> sources = const [],
+        int? quantite,
+        String? motif,
+        String? observations}) async =>
+    _map(await c.rpc('rpc_constituer_lot', params: {
+      'p_operation_id': operationId,
+      'p_ferme_id': fermeId,
+      'p_lot': {
+        'code': code.trim().toUpperCase(),
+        'date_constitution': dateIso(date),
+        'origine': origine,
+        'objectif': objectif,
+        'race_id': ?raceId,
+        if (origine == 'transfert') 'sources': [for (final s in sources) {'lot_id': s.lotId, 'quantite': s.quantite}],
+        if (origine != 'transfert') 'quantite': quantite,
+        'motif': ?motif,
+        'observations': ?observations,
+      },
+    }));
+
+/// Détails modifiables d'un lot (race, observations), lus dans la table.
+Future<({String? raceId, String? observations})> detailsLot(SupabaseClient c, String lotId) async {
+  final l = await c.from('lots').select('race_id, observations').eq('id', lotId).single();
+  return (raceId: l['race_id'] as String?, observations: l['observations'] as String?);
+}
+
+Future<void> modifierLot(SupabaseClient c, String lotId,
+        {required String code, required DateTime date, required String objectif, String? raceId, String? observations}) async =>
+    c.rpc('rpc_modifier_lot', params: {
+      'p_lot_id': lotId,
+      'p_modifs': {
+        'code': code.trim().toUpperCase(),
+        'date_constitution': dateIso(date),
+        'objectif': objectif,
+        'race_id': raceId,
+        'observations': observations ?? '',
+      },
+    });
+
+/// Clôture ; s'il reste des lapins comptés, [motif] est obligatoire (écart d'inventaire). Renvoie l'écart.
+Future<int> cloturerLot(SupabaseClient c, {required String operationId, required String lotId, required DateTime date, String? motif}) async {
+  final r = _map(await c.rpc('rpc_cloturer_lot',
+      params: {'p_operation_id': operationId, 'p_lot_id': lotId, 'p_date': dateIso(date), 'p_motif': motif}));
+  return (r['ecart'] as num).toInt();
+}
+
+/// Suppression d'un lot créé par erreur (sans historique) : ses lapins retournent à leur origine.
+Future<void> supprimerLot(SupabaseClient c, {required String operationId, required String lotId, required String motif}) async =>
+    c.rpc('rpc_supprimer_lot', params: {'p_operation_id': operationId, 'p_lot_id': lotId, 'p_motif': motif});
+
+// ---------------------------------------------------------------------
+// Portées : modifier, supprimer (propriétaire et administrateur)
+// ---------------------------------------------------------------------
+
+/// Modifier ou supprimer une portée : propriétaire et administrateur seulement.
+bool peutGererPortee(String role) => peutGererLot(role);
+
+/// Observations d'une portée, lues dans la table.
+Future<String?> observationsPortee(SupabaseClient c, String porteeId) async =>
+    (await c.from('portees').select('observations').eq('id', porteeId).single())['observations'] as String?;
+
+Future<void> modifierPortee(SupabaseClient c, String porteeId,
+        {required String code, required DateTime date, required int nesVivants, required int nesMorts, String? observations}) async =>
+    c.rpc('rpc_modifier_portee', params: {
+      'p_portee_id': porteeId,
+      'p_modifs': {
+        'code': code.trim().toUpperCase(),
+        'date_naissance': dateIso(date),
+        'nes_vivants': nesVivants,
+        'nes_morts': nesMorts,
+        'observations': observations ?? '',
+      },
+    });
+
+/// Suppression d'une mise bas saisie par erreur (sans suivi) : la saillie attend de nouveau sa mise bas.
+Future<void> supprimerPortee(SupabaseClient c, {required String operationId, required String porteeId, required String motif}) async =>
+    c.rpc('rpc_supprimer_portee', params: {'p_operation_id': operationId, 'p_portee_id': porteeId, 'p_motif': motif});
