@@ -250,8 +250,11 @@ class _DetailVente extends ConsumerWidget {
               for (final l in value)
                 ListTile(
                   dense: true,
-                  title: Text('${libellesTypesVente[l.type] ?? l.type} · ${nombreTexte(l.quantite)}'
-                      '${l.poidsKg == null ? '' : ' · ${nombreTexte(l.poidsKg!)} kg'}'),
+                  title: Text([
+                    libellesTypesVente[l.type] ?? l.type,
+                    if (l.quantite != null) nombreTexte(l.quantite!),
+                    if (l.poidsKg != null) '${nombreTexte(l.poidsKg!)} kg',
+                  ].join(' · ')),
                   subtitle: l.lotId == null && l.porteeId == null && l.animalId == null
                       ? null
                       : Text(libelleSujet(l.lotId != null ? 'lot' : l.porteeId != null ? 'portee' : 'animal',

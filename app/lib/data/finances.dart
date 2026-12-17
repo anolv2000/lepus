@@ -78,7 +78,7 @@ class LigneVente {
   });
   final String id;
   final String type;
-  final double quantite;
+  final double? quantite; // null : lapins abattus vendus au poids
   final double montant;
   final String? lotId;
   final String? porteeId;
@@ -89,7 +89,7 @@ class LigneVente {
   factory LigneVente.depuisJson(Map<String, dynamic> j) => LigneVente(
         id: j['id'] as String,
         type: j['type_produit'] as String,
-        quantite: (j['quantite'] as num).toDouble(),
+        quantite: (j['quantite'] as num?)?.toDouble(),
         montant: (j['montant'] as num).toDouble(),
         lotId: j['lot_id'] as String?,
         porteeId: j['portee_id'] as String?,
@@ -219,6 +219,7 @@ class Depense {
 
 const libellesTypesVente = {
   'lapin_vif': 'Lapins vivants',
+  'lapin_abattu': 'Lapins abattus',
   'reproducteur': 'Reproducteur',
   'carcasse': 'Carcasses',
   'viande': 'Viande (congélateur)',
@@ -326,6 +327,9 @@ class LigneVenteSaisie {
 
   bool get avecLapins => typesAvecLapins.contains(type);
   bool get estViande => type == 'viande';
+
+  /// Lapins abattus (sans congélateur) : au nombre OU au poids ([parKg]).
+  bool get estAbattu => type == 'lapin_abattu';
   double? get montant => montantLigne(quantite: quantite, prix: prix, poidsKg: poidsKg, parKg: parKg);
 
   Map<String, dynamic> versJson() {
@@ -333,6 +337,16 @@ class LigneVenteSaisie {
     final q = quantite;
     // Viande : la base choisit les carcasses et recalcule le montant au kg avec leur poids réel
     if (estViande) return {'type_produit': type, 'quantite': q, 'prix_unitaire': prix, 'prix_au_kg': parKg, 'montant': m};
+    // Lapins abattus : le nombre (prix par lapin) ou le poids (prix du kg), pas les deux
+    if (estAbattu) {
+      return {
+        'type_produit': type,
+        if (parKg) 'poids_total_kg': poidsKg else 'quantite': q,
+        'prix_unitaire': prix,
+        'prix_au_kg': parKg,
+        'montant': m,
+      };
+    }
     return {
       'type_produit': type,
       if (avecLapins) '${sourceType}_id': sourceId,
@@ -350,7 +364,17 @@ String? verifierVente(List<LigneVenteSaisie> lignes) {
   if (lignes.isEmpty) return 'Ajoutez au moins une ligne.';
   for (final l in lignes) {
     final q = l.quantite;
-    if (q == null || q <= 0) return 'Indiquez la quantité de chaque ligne.';
+    if (l.estAbattu) {
+      if (l.parKg) {
+        if (l.poidsKg == null || l.poidsKg! <= 0) return 'Indiquez le poids vendu (kg).';
+      } else {
+        if (q == null || q <= 0) return 'Indiquez le nombre de lapins vendus.';
+        if (q != q.roundToDouble()) return 'Le nombre de lapins doit être entier.';
+      }
+      if (l.montant == null) return 'Indiquez le prix de chaque ligne.';
+      continue;
+    }
+    if (q == null || q <= 0) return l.avecLapins ? 'Indiquez le nombre de lapins vendus.' : 'Indiquez la quantité de chaque ligne.';
     if (l.avecLapins) {
       if (l.sourceId == null) return 'Choisissez le lot, la portée ou l\'animal vendu.';
       if (q != q.roundToDouble()) return 'Le nombre de lapins doit être entier.';

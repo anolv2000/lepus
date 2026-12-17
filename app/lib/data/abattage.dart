@@ -16,12 +16,12 @@ class AbattageVue {
     required this.date,
     required this.lotCode,
     required this.nombre,
-    required this.poidsCarcassesKg,
     required this.dateLimite,
     required this.enStock,
     required this.poidsEnStockKg,
     required this.vendues,
     required this.perdues,
+    this.poidsCarcassesKg,
     this.poidsVifKg,
     this.rendement,
     this.cout,
@@ -32,7 +32,7 @@ class AbattageVue {
   final DateTime date;
   final String lotCode;
   final int nombre;
-  final double poidsCarcassesKg;
+  final double? poidsCarcassesKg; // null : abattage compté sans poids, rien au congélateur
   final double? poidsVifKg;
   final double? rendement; // 0,52 = 52 %
   final DateTime dateLimite;
@@ -42,7 +42,10 @@ class AbattageVue {
   final int vendues;
   final int perdues;
 
-  double get poidsMoyenKg => poidsCarcassesKg / nombre;
+  double? get poidsMoyenKg => poidsCarcassesKg == null ? null : poidsCarcassesKg! / nombre;
+
+  /// Abattage compté sans poids : les lapins ont quitté le lot, aucune carcasse au congélateur.
+  bool get sansCongelateur => poidsCarcassesKg == null;
 
   /// Annulable tant qu'aucune carcasse n'est sortie du congélateur.
   bool get annulable => vendues == 0 && perdues == 0;
@@ -54,7 +57,7 @@ class AbattageVue {
         lotCode: j['lot_code'] as String,
         nombre: (j['nombre'] as num).toInt(),
         poidsVifKg: (j['poids_vif_kg'] as num?)?.toDouble(),
-        poidsCarcassesKg: (j['poids_carcasses_kg'] as num).toDouble(),
+        poidsCarcassesKg: (j['poids_carcasses_kg'] as num?)?.toDouble(),
         rendement: (j['rendement'] as num?)?.toDouble(),
         dateLimite: DateTime.parse(j['date_limite'] as String),
         cout: (j['cout'] as num?)?.toDouble(),

@@ -8,7 +8,6 @@ import '../app/theme.dart';
 import '../data/abattage.dart';
 import '../data/depots.dart';
 import '../data/elevage.dart';
-import '../data/finances.dart';
 import '../data/regroupement.dart';
 import '../data/reproduction.dart';
 import '../i18n/i18n.dart';
@@ -18,9 +17,6 @@ import 'lepus_ui.dart';
 
 Future<bool> ouvrirAbattage(BuildContext context, LotVue lot) async =>
     (await showDialog<bool>(context: context, builder: (_) => FormulaireAbattage(lot: lot))) ?? false;
-
-double? _nombre(String texte) => double.tryParse(texte.trim().replaceAll(',', '.'));
-final _decimal = [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))];
 
 // ---------------------------------------------------------------------
 // Saisie de l'abattage
@@ -34,25 +30,16 @@ class FormulaireAbattage extends ConsumerStatefulWidget {
   ConsumerState<FormulaireAbattage> createState() => _FormulaireAbattageState();
 }
 
+/// Abattage d'un lot : seul le nombre de lapins abattus est demandé (date du jour).
+/// Les lapins sortent du lot ; rien ne va au congélateur.
 class _FormulaireAbattageState extends ConsumerState<FormulaireAbattage> {
   final _operation = nouvelleOperation();
   late final _nombreCtl = TextEditingController(text: '${widget.lot.effectif}');
-  final _vif = TextEditingController();
-  final _carcasses = TextEditingController();
-  final _detail = TextEditingController();
-  final _cout = TextEditingController();
-  final _observations = TextEditingController();
-  DateTime _date = DateTime.now();
-  DateTime? _limite; // null = durée de conservation de la ferme
-  bool _parCarcasse = false;
-  String _mode = 'especes';
   bool _enCours = false;
 
   @override
   void dispose() {
-    for (final c in [_nombreCtl, _vif, _carcasses, _detail, _cout, _observations]) {
-      c.dispose();
-    }
+    _nombreCtl.dispose();
     super.dispose();
   }
 
@@ -60,20 +47,8 @@ class _FormulaireAbattageState extends ConsumerState<FormulaireAbattage> {
 
   Future<void> _valider() async {
     final nb = _nb;
-    final vif = _nombre(_vif.text);
-    final detail = _parCarcasse ? lirePoidsCarcasses(_detail.text) : null;
-    final total = _parCarcasse ? null : _nombre(_carcasses.text);
-    final cout = lireMontant(_cout.text);
     if (nb <= 0 || nb > widget.lot.effectif) {
       afficherMessage(context, 'Indiquez le nombre de lapins abattus (${widget.lot.effectif} au plus).', erreur: true);
-      return;
-    }
-    if (_parCarcasse && (detail == null || detail.length != nb)) {
-      afficherMessage(context, 'Indiquez un poids pour chacune des $nb carcasses.', erreur: true);
-      return;
-    }
-    if (!_parCarcasse && (total == null || total <= 0)) {
-      afficherMessage(context, 'Indiquez le poids total des carcasses (kg).', erreur: true);
       return;
     }
     final ferme = ref.read(sessionProvider).ferme!;
@@ -81,19 +56,7 @@ class _FormulaireAbattageState extends ConsumerState<FormulaireAbattage> {
     setState(() => _enCours = true);
     try {
       Future<Map<String, dynamic>> envoyer(String? motif) => enregistrerAbattage(client,
-          operationId: _operation,
-          fermeId: ferme.id,
-          lotId: widget.lot.id,
-          date: _date,
-          nombre: nb,
-          poidsVifKg: vif,
-          poidsCarcassesKg: total,
-          poidsCarcasses: detail,
-          dateLimite: _limite,
-          cout: cout != null && cout > 0 ? cout : null,
-          modePaiement: cout != null && cout > 0 ? _mode : null,
-          motifDerogation: motif,
-          observations: _observations.text.trim().isEmpty ? null : _observations.text.trim());
+          operationId: _operation, fermeId: ferme.id, lotId: widget.lot.id, date: DateTime.now(), nombre: nb, motifDerogation: motif);
       Map<String, dynamic> res;
       try {
         res = await envoyer(null);
@@ -108,15 +71,13 @@ class _FormulaireAbattageState extends ConsumerState<FormulaireAbattage> {
       await rafraichirElevage(ref, ferme.id);
       rafraichirCongelateur(ref, ferme.id);
       if (!mounted) return;
-      final rendement = (res['rendement'] as num?)?.toDouble();
       // Morceaux séparés par « · » : chacun se traduit seul
       afficherMessage(
           context,
           [
             'Abattage ${res['code']} enregistré',
-            '${res['carcasses']} carcasse(s), ${poidsTexte((res['poids_carcasses_kg'] as num).toDouble())}',
-            if (rendement != null) 'rendement ${rendementTexte(rendement)}',
-            'au congélateur jusqu\'au ${dateFr(DateTime.parse(res['date_limite'] as String))}',
+            '$nb lapin(s) abattu(s)',
+            '${res['reste_lot']} restent dans le lot',
           ].join(' · '));
       Navigator.pop(context, true);
     } catch (e) {
@@ -128,129 +89,20 @@ class _FormulaireAbattageState extends ConsumerState<FormulaireAbattage> {
 
   @override
   Widget build(BuildContext context) {
-    final ferme = ref.watch(sessionProvider).ferme!;
-    final conservation = ref
-        .watch(parametresProvider(ferme.id))
-        .maybeWhen(data: (p) => (p['conservation_carcasses'] ?? 180).round(), orElse: () => 180);
-    final limite = _limite ?? _date.add(Duration(days: conservation));
-    final modes = ref
-        .watch(listesProvider)
-        .maybeWhen(data: (m) => m['mode_paiement'] ?? const <ValeurListe>[], orElse: () => const <ValeurListe>[]);
-    final vif = _nombre(_vif.text);
-    final detail = _parCarcasse ? lirePoidsCarcasses(_detail.text) : null;
-    final total = _parCarcasse ? detail?.fold<double>(0, (s, p) => s + p) : _nombre(_carcasses.text);
-    final rendement = vif != null && vif > 0 && total != null && total > 0 ? total / vif : null;
-    final cout = lireMontant(_cout.text);
     return FormulaireCadre(
       titre: 'Abattage du lot ${widget.lot.code}',
       libelle: 'Enregistrer l\'abattage',
       enCours: _enCours,
       valider: _valider,
       enfants: [
-        Text('${widget.lot.effectif} lapin(s) dans le lot. Les carcasses vont au congélateur ; elles se vendent depuis Ventes.',
-            style: TextStyle(color: Theme.of(context).colorScheme.outline)),
-        const SizedBox(height: 16),
-        ChampDate(libelle: 'Date de l\'abattage', date: _date, premiere: widget.lot.dateConstitution,
-            onChange: (d) => setState(() => _date = d)),
-        const SizedBox(height: 16),
         TextField(
           controller: _nombreCtl,
+          autofocus: true,
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           decoration: InputDecoration(labelText: 'Nombre de lapins abattus', helperText: 'Sur ${widget.lot.effectif}'),
           onChanged: (_) => setState(() {}),
         ),
-        const SizedBox(height: 16),
-        TextField(
-          controller: _vif,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          inputFormatters: _decimal,
-          decoration: const InputDecoration(labelText: 'Poids vif total (facultatif)', suffixText: 'kg',
-              helperText: 'Pesés avant l\'abattage : donne le rendement'),
-          onChanged: (_) => setState(() {}),
-        ),
-        const SizedBox(height: 12),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          ChoiceChip(label: const Text('Poids total'), selected: !_parCarcasse, onSelected: (_) => setState(() => _parCarcasse = false)),
-          ChoiceChip(label: const Text('Poids de chaque carcasse'), selected: _parCarcasse, onSelected: (_) => setState(() => _parCarcasse = true)),
-        ]),
-        const SizedBox(height: 12),
-        if (_parCarcasse)
-          TextField(
-            controller: _detail,
-            maxLines: 3,
-            minLines: 2,
-            keyboardType: TextInputType.text,
-            decoration: InputDecoration(
-              labelText: 'Poids des carcasses (kg)',
-              hintText: 'ex. 1,30 ; 1,25 ; 1,40',
-              helperText: detail == null ? 'Séparez les poids par « ; » ou un espace' : '${detail.length} sur $_nb carcasse(s)',
-            ),
-            onChanged: (_) => setState(() {}),
-          )
-        else
-          TextField(
-            controller: _carcasses,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: _decimal,
-            decoration: const InputDecoration(labelText: 'Poids total des carcasses', suffixText: 'kg',
-                helperText: 'Réparti également entre les carcasses'),
-            onChanged: (_) => setState(() {}),
-          ),
-        if (total != null && total > 0 && _nb > 0)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              [
-                '${poidsTexte(total)} au total',
-                '${poidsTexte(total / _nb)} par carcasse en moyenne',
-                if (rendement != null) 'rendement ${rendementTexte(rendement)}',
-              ].join(' · '),
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-          ),
-        const SizedBox(height: 16),
-        InkWell(
-          onTap: () async {
-            final choisie = await showDatePicker(
-              context: context,
-              initialDate: limite,
-              firstDate: _date,
-              lastDate: _date.add(const Duration(days: 730)),
-            );
-            if (choisie != null) setState(() => _limite = choisie);
-          },
-          child: InputDecorator(
-            decoration: InputDecoration(
-              labelText: 'À consommer avant le',
-              prefixIcon: const Icon(Icons.ac_unit),
-              helperText: _limite == null ? 'Conservation de la ferme : $conservation jours' : null,
-            ),
-            child: Text(dateFr(limite)),
-          ),
-        ),
-        const SizedBox(height: 16),
-        TextField(
-          controller: _cout,
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9 .]'))],
-          decoration: const InputDecoration(labelText: 'Coût de l\'abattage (facultatif)', suffixText: 'FCFA',
-              helperText: 'Main-d\'œuvre, sachets… : enregistré dans les dépenses'),
-          onChanged: (_) => setState(() {}),
-        ),
-        if (cout != null && cout > 0) ...[
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            key: ValueKey('modes-${modes.length}'),
-            initialValue: modes.any((m) => m.code == _mode) ? _mode : null,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Mode de paiement'),
-            items: [for (final m in modes) DropdownMenuItem(value: m.code, child: Text(m.libelle))],
-            onChanged: (v) => setState(() => _mode = v ?? 'especes'),
-          ),
-        ],
-        const SizedBox(height: 16),
-        TextField(controller: _observations, decoration: const InputDecoration(labelText: 'Observations')),
       ],
     );
   }
@@ -301,7 +153,7 @@ class SectionCongelateur extends ConsumerWidget {
           if (enStock.isEmpty)
             const EtatVide(
               icone: Icons.ac_unit,
-              message: 'Le congélateur est vide. Les carcasses arrivent par l\'abattage d\'un lot (Engraissement › lot › Abattage).',
+              message: 'Le congélateur est vide.',
             ),
           GrilleAdaptative(children: [
             for (final a in enStock) _CarteAbattage(abattage: a, aujourdhui: aujourdhui, role: ferme.role),
@@ -349,12 +201,14 @@ class _CarteAbattage extends ConsumerWidget {
       titre: 'Abattage ${a.code} · lot ${a.lotCode}',
       sousTitre: [
         dateFr(a.date),
-        '${a.nombre} carcasse(s), ${poidsTexte(a.poidsCarcassesKg)}',
+        if (a.poidsCarcassesKg == null) '${a.nombre} lapin(s) abattu(s)' else '${a.nombre} carcasse(s), ${poidsTexte(a.poidsCarcassesKg!)}',
         if (a.rendement != null) 'rendement ${rendementTexte(a.rendement!)}',
         if (a.vendues > 0) '${a.vendues} vendue(s)',
         if (a.perdues > 0) '${a.perdues} perdue(s)',
       ].join(' · '),
-      alerte: a.enStock == 0
+      alerte: a.sansCongelateur
+          ? 'Sans passage au congélateur'
+          : a.enStock == 0
           ? 'Plus rien au congélateur'
           : '${a.enStock} en stock (${poidsTexte(a.poidsEnStockKg)}) · '
               '${jours < 0 ? 'périmées depuis le ${dateFr(a.dateLimite)}' : 'avant le ${dateFr(a.dateLimite)}'}',
@@ -416,8 +270,10 @@ class _CarteAbattage extends ConsumerWidget {
   Future<void> _annuler(BuildContext context, WidgetRef ref) async {
     final a = abattage;
     final motif = await demanderMotif(context,
-        'Annuler l\'abattage ${a.code} ? Les ${a.nombre} lapins reviennent dans le lot ${a.lotCode}, les carcasses quittent le congélateur'
-        '${a.cout != null ? ' et la dépense est annulée' : ''}.',
+        a.sansCongelateur
+            ? 'Annuler l\'abattage ${a.code} ? Les ${a.nombre} lapins reviennent dans le lot ${a.lotCode}.'
+            : 'Annuler l\'abattage ${a.code} ? Les ${a.nombre} lapins reviennent dans le lot ${a.lotCode}, les carcasses quittent le congélateur'
+                '${a.cout != null ? ' et la dépense est annulée' : ''}.',
         titre: 'Annuler l\'abattage ?');
     if (motif == null || !context.mounted) return;
     final ferme = ref.read(sessionProvider).ferme!;

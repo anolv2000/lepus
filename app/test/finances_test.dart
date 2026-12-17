@@ -47,6 +47,18 @@ void main() {
     expect(verifierVente([LigneVenteSaisie(sourceId: 'l1', quantite: 2, prix: 5000), LigneVenteSaisie(type: 'fumier', quantite: 1, prix: 1000)]), isNull);
   });
 
+  test('lapins abattus : au nombre ou au poids', () {
+    final auPoids = LigneVenteSaisie(type: 'lapin_abattu', quantite: 4, poidsKg: 3.5, prix: 3000, parKg: true);
+    expect(auPoids.versJson(), {'type_produit': 'lapin_abattu', 'poids_total_kg': 3.5, 'prix_unitaire': 3000.0, 'prix_au_kg': true, 'montant': 10500.0});
+    final auNombre = LigneVenteSaisie(type: 'lapin_abattu', quantite: 3, prix: 4000);
+    expect(auNombre.versJson(), {'type_produit': 'lapin_abattu', 'quantite': 3.0, 'prix_unitaire': 4000.0, 'prix_au_kg': false, 'montant': 12000.0});
+    expect(verifierVente([auPoids]), isNull);
+    expect(verifierVente([auNombre]), isNull);
+    expect(verifierVente([LigneVenteSaisie(type: 'lapin_abattu', prix: 3000, parKg: true)]), contains('poids'));
+    expect(verifierVente([LigneVenteSaisie(type: 'lapin_abattu', prix: 3000)]), contains('nombre'));
+    expect(verifierVente([LigneVenteSaisie(type: 'lapin_abattu', quantite: 2.5, prix: 3000)]), contains('entier'));
+  });
+
   test('résumé des ventes du mois', () {
     final oct = DateTime(2026, 10);
     final r = resumeVentes([
